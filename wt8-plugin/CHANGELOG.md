@@ -26,7 +26,9 @@ Older versions are described in README.md (the status paragraph and the feature 
   Converge, Diverge and Converge & Diverge visit every step exactly once per pass), plugin_test (the eleven menu items and their order; every old Direction value converted;
   new-version states left alone), fx_test (the dotriaconta-tone build). The editor was rendered at two sizes and looked at.
 - Build server (GitHub Actions): see the commit's run.
-- **In Logic: nothing yet.**
+- **In Logic (Nov 11, both Macs, both plugins, informal):** the four new orders sound as described (answered "yes (i think)", so not checked order by order);
+  all eleven choices show in the drop-down and "Converge & Diverge" fits; a project saved before 0.30 opens with the same order and sounds the same.
+- **Not tested:** Direction automation recorded before 0.30 (none exists to try); VST3.
 
 **Choices I made / where the manual was vague**
 - Converge, Diverge and Converge & Diverge are our own reading of the Bloom v2 manual's words, because its pictures did not come out as text.
