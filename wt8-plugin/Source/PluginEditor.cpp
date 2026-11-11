@@ -1060,7 +1060,7 @@ void WT8Editor::timerCallback()
     if (loopEndBtn_.getToggleState() != proc_.getSlotAtLoopEnd()) loopEndBtn_.setToggleState(proc_.getSlotAtLoopEnd(), juce::dontSendNotification); // a project was opened
     pendBtn_.setEnabled(dirBox_.getSelectedItemIndex() == 2);  // end-repeat only applies to the pendulum
     {   // v0.29: the Chance mix controls only apply to Direction "Chance mix"; leaving that direction closes the pop-over
-        const bool chance = dirBox_.getSelectedItemIndex() == 6;
+        const bool chance = dirBox_.getSelectedItemIndex() == 10; // Chance mix (item 6 before v0.30)
         chanceBtn_.setEnabled(chance);
         if (!chance && chancePanel_.isVisible()) showChancePanel(false);
     }
@@ -1689,7 +1689,7 @@ void WT8Editor::resized()
     put(loopEndBtn_, 84);
 
     nextRow(); // DIRECTION: how the pattern is walked, and the octave jump
-    put(dirLabel_, 66); put(dirBox_, 128); put(pendBtn_, 62); put(chanceBtn_, 70); div(8); // v0.29: wider box for "Random no-repeat", CHANCE opens the Chance mix pop-over
+    put(dirLabel_, 66); put(dirBox_, 142); put(pendBtn_, 62); put(chanceBtn_, 70); div(8); // v0.29: wider box for "Random no-repeat" (v0.30: wider again for "Converge & Diverge"), CHANCE opens the Chance mix pop-over
     put(octLabel_, 62); put(octBox_, 140);
     chanceAnchor_ = juce::Rectangle<int>(inner.getX(), inner.getY(), inner.getWidth(), 0); // the pop-over opens in the row under DIRECTION (centred across the panel by layoutChancePanel)
 

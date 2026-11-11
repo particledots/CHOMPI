@@ -1,5 +1,6 @@
 // Drives the MIDI effect build ("dotriaconta-tone", WT8_MIDI_FX=1) the way a host would: MIDI in, MIDI out, no audio channels.
 #include "PluginProcessor.h"
+#include <algorithm>
 #include <cstdio>
 #include <cmath>
 #include <map>
@@ -112,21 +113,47 @@ int main()
             std::vector<int> ons; for (auto& e : run(*p, 400, none)) if (e.on) ons.push_back(e.note - 60);
             return ons;
         };
-        const auto nr = notesFor(5, 3, {});
+        const auto nr = notesFor(9, 3, {});
         bool perm = nr.size() >= 48; for (size_t r = 0; perm && r + 12 <= nr.size(); r += 12) { std::set<int> s(nr.begin() + (long) r, nr.begin() + (long) r + 12); perm = s.size() == 12; }
         check(perm, "Random no-repeat: every round of 12 notes holds all 12 steps once");
-        const auto dr = notesFor(4, 3, {});
+        const auto dr = notesFor(8, 3, {});
         bool walk = dr.size() >= 48; for (size_t i = 1; i < dr.size(); ++i) { const int d = ((dr[i] - dr[i - 1]) % 12 + 12) % 12; if (d != 0 && d != 1 && d != 11) walk = false; }
         check(walk, "Drunk walk: each note is one step left, one step right, or the same step");
-        const auto ch = notesFor(6, 3, {{"seq_cw_fwd", 0.f}, {"seq_cw_back", 70.f}, {"seq_cw_pend", 0.f}, {"seq_cw_rand", 0.f}});
+        const auto ch = notesFor(10, 3, {{"seq_cw_fwd", 0.f}, {"seq_cw_back", 70.f}, {"seq_cw_pend", 0.f}, {"seq_cw_rand", 0.f}});
         bool back = ch.size() >= 48; for (size_t i = 1; i < ch.size(); ++i) if (ch[i] != (ch[i - 1] + 11) % 12) back = false;
         check(back, "Chance mix with only BACK weighted plays backward (the weights reach the sequencer)");
-        const auto c1 = notesFor(6, 7, {}), c2 = notesFor(6, 7, {});
+        const auto c1 = notesFor(10, 7, {}), c2 = notesFor(10, 7, {});
         check(c1.size() >= 48 && c1 == c2, "Chance mix with SEED 7 plays the same notes in two separate runs");
         std::set<int> distinct(c1.begin(), c1.end());
         check(distinct.size() > 3, "Chance mix with the default weights visits several steps");
         const auto o = notesFor(3, 7, {});
         check(!o.empty(), "Random (direction 3) still plays");
+    }
+
+    // v0.30: the four new orders end to end through the parameters, and an old project's Order value converted on load (dotriaconta-tone build)
+    {
+        auto notesFor = [&](int dir, int seed) {
+            auto p = makeProc();
+            for (int n = 60; n < 68; ++n) p->sequencer().recordNote(n, 100); // eight steps, pitch = 60 + step
+            setPlain(*p, "seq_div", 3.f); setPlain(*p, "seq_dir", (float) dir); setPlain(*p, "seq_seed", (float) seed);
+            p->apvts.getParameter("seq_play")->setValueNotifyingHost(1.f);
+            std::vector<int> ons; for (auto& e : run(*p, 400, none)) if (e.on) ons.push_back(e.note - 60 + 1);
+            return ons;
+        };
+        auto startsWith = [](const std::vector<int>& v, std::initializer_list<int> w) { return v.size() >= w.size() && std::equal(w.begin(), w.end(), v.begin()); };
+        check(startsWith(notesFor(4, 3), {1, 8, 2, 7, 3, 6, 4, 5, 1, 8}), "Converge (8 steps) plays 1 8 2 7 3 6 4 5");
+        check(startsWith(notesFor(5, 3), {5, 4, 6, 3, 7, 2, 8, 1, 5, 4}), "Diverge (8 steps) plays 5 4 6 3 7 2 8 1");
+        check(startsWith(notesFor(6, 3), {1, 8, 2, 7, 3, 6, 4, 5, 5, 4, 6, 3, 7, 2, 8, 1, 1, 8}), "Converge & Diverge (8 steps) plays a converge pass, then a diverge pass, then converge again");
+        check(startsWith(notesFor(1, 3), {8, 7, 6, 5, 4, 3, 2, 1, 8}), "Reverse plays the old backward order");
+        { const auto pj = notesFor(7, 3); check(pj.size() >= 24 && startsWith(pj, {1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8}), "Page Jump with an 8-step loop just plays forwards"); }
+        // an old project (no stateVersion) with Order = Chance mix (old position 6) comes back as Chance mix (10), not as Converge & Diverge
+        auto src = makeProc(); setPlain(*src, "seq_dir", 6.f);
+        juce::MemoryBlock saved; src->getStateInformation(saved);
+        auto xmlOld = juce::AudioProcessor::getXmlFromBinary(saved.getData(), (int) saved.getSize());
+        const bool had = xmlOld->hasAttribute("stateVersion"); xmlOld->removeAttribute("stateVersion");
+        juce::MemoryBlock old; juce::AudioProcessor::copyXmlToBinary(*xmlOld, old);
+        auto dst = makeProc(); dst->setStateInformation(old.getData(), (int) old.getSize());
+        check(had && (int) *dst->apvts.getRawParameterValue("seq_dir") == 10, "an old project saved with Chance mix still opens on Chance mix (position 6 -> 10)");
     }
 
     // pass-through

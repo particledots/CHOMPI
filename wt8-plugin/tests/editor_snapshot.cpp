@@ -33,7 +33,7 @@ int main(int argc, char** argv)
     const int totalSteps = argc > 6 ? std::atoi(argv[6]) : 12;
     for (int i = 12; i < totalSteps && i < 32; ++i) { proc.sequencer().recordNote(55 + (i * 7) % 19, 90); proc.sequencer().setProb(i, 35 + (i * 13) % 66); }
     const int loopKnob = argc > 7 ? std::atoi(argv[7]) : 10;
-    set("seq_dir", (argc > 16 && juce::String(argv[16]).startsWithIgnoreCase("dir") ? juce::String(argv[16]).substring(3).getIntValue() : 2) / 6.0f); // v0.29: 7 directions (default Pendulum = item 2); argv[16] = dir<n> picks another item, "dir6" = Chance mix set("seq_prob", 0.8f); set("seq_loop", loopKnob / 32.0f); set("seq_seed", 0.0f);
+    set("seq_dir", (argc > 16 && juce::String(argv[16]).startsWithIgnoreCase("dir") ? juce::String(argv[16]).substring(3).getIntValue() : 2) / 10.0f); // v0.30: 11 directions (default Pendulum = item 2); argv[16] = dir<n> picks another item, "dir10" = Chance mix set("seq_prob", 0.8f); set("seq_loop", loopKnob / 32.0f); set("seq_seed", 0.0f);
     // v0.6: a few non-default per-step values and settings so every lane has something to show
     for (int i : {0, 4, 8, 12}) proc.sequencer().setRatchet(i, i == 0 ? 3 : (i == 4 ? 2 : (i == 8 ? 4 : 8)));
     proc.sequencer().setStepGate(2, 80); proc.sequencer().setStepGate(6, 25); proc.sequencer().setStepGate(9, 100);
@@ -95,7 +95,7 @@ int main(int argc, char** argv)
         for (auto* c : ed->getChildren())
             if (auto* b = dynamic_cast<juce::TextButton*>(c))
                 if (b->getButtonText() == "COPY") b->setToggleState(true, juce::sendNotificationSync);
-    if (argc > 17 && juce::String(argv[17]).equalsIgnoreCase("chance")) // v0.29: open the Chance mix pop-over (argv[16] should be dir6)
+    if (argc > 17 && juce::String(argv[17]).equalsIgnoreCase("chance")) // v0.29: open the Chance mix pop-over (argv[16] should be dir10)
         for (auto* c : ed->getChildren())
             if (auto* b = dynamic_cast<juce::TextButton*>(c))
                 if (b->getButtonText() == "CHANCE") b->setToggleState(true, juce::sendNotificationSync);

@@ -652,7 +652,7 @@ int main()
                 if (rnd(0, 2) == 0) q.setCondition(i, rnd(1, 8), rnd(1, 8));
                 if (rnd(0, 2) == 0) q.setProb(i, rnd(0, 100));
             }
-            SeqSettings x; x.play = true; x.division = rnd(0, 7); x.gate = 0.05f + (float) rnd(0, 95) / 100.f; x.loopLen = rnd(0, 6); x.direction = rnd(0, 6);
+            SeqSettings x; x.play = true; x.division = rnd(0, 7); x.gate = 0.05f + (float) rnd(0, 95) / 100.f; x.loopLen = rnd(0, 6); x.direction = rnd(0, 10);
             x.pendRepeat = rnd(0, 1); x.prob = (float) rnd(50, 100) / 100.f; x.seed = rnd(0, 3); x.swing = 50.f + (float) rnd(0, 25);
             x.accent = (float) rnd(0, 100) / 100.f; x.octMode = rnd(0, 5); x.scale = rnd(-1, 27); x.root = rnd(0, 11); x.transpose = rnd(-12, 12);
             const double tempo = rnd(0, 1) ? 300.0 : 90.0; const int bs = rnd(0, 1) ? 8192 : rnd(64, 1500);
@@ -830,7 +830,7 @@ int main()
             CHECK(sameEv(run(a, st, bpm, sr, 512, 40000, false), run(b, st, bpm, sr, 512, 40000, false)), "pressed twice = pressed once");
         }
         // from the step-1 boundary on, the run is exactly a fresh start: every direction, loop length, probability, conditions, ratchets, octave jumps
-        for (int dir = 0; dir < 4; ++dir)
+        for (int dir = 0; dir < StepSequencer::kNumDirections; ++dir)
             for (int rep = 0; rep < (dir == 2 ? 2 : 1); ++rep)
                 for (int loopLen : {0, 4})
                 {
@@ -1083,7 +1083,7 @@ int main()
                 StepSequencer s;
                 std::string live0; { StepSequencer t; for (int i = 0, n = 1 + rnd(12); i < n; ++i) { if (rnd(5) == 0) t.addRest(); else t.recordNote(40 + rnd(40), 100); } live0 = t.serialize(); }
                 s.deserialize(live0);
-                SeqSettings c = st; c.direction = rnd(7); c.pendRepeat = rnd(2); c.loopLen = rnd(7); c.division = rnd(8); c.swing = 50.f + rnd(26); c.seed = rnd(2) ? rnd(9) : 0;
+                SeqSettings c = st; c.direction = rnd(11); c.pendRepeat = rnd(2); c.loopLen = rnd(7); c.division = rnd(8); c.swing = 50.f + rnd(26); c.seed = rnd(2) ? rnd(9) : 0;
                 c.gate = 0.1f + 0.1f * rnd(10); c.prob = 0.5f + 0.1f * rnd(6);
                 const bool follow = rnd(3) == 0;
                 std::vector<Ev> all; long long t = 0; double ppq = 0; std::string expectLive = live0; bool stopped = false;
@@ -1402,7 +1402,7 @@ int main()
                 int cur = 0; s.deserialize(model[0]); { std::string tx[16]; for (int i = 0; i < 16; ++i) tx[i] = model[i]; s.setChainBank(tx, cur); }
                 for (int i = 0; i < 16; ++i) s.setChainRepeat(i, 1 + rnd(4));
                 s.setChain(rnd(4) != 0);
-                SeqSettings c = st; c.direction = rnd(7); c.pendRepeat = rnd(2); c.loopLen = rnd(7); c.division = rnd(8); c.swing = 50.f + rnd(26); c.seed = rnd(2) ? rnd(9) : 0;
+                SeqSettings c = st; c.direction = rnd(11); c.pendRepeat = rnd(2); c.loopLen = rnd(7); c.division = rnd(8); c.swing = 50.f + rnd(26); c.seed = rnd(2) ? rnd(9) : 0;
                 c.gate = 0.1f + 0.1f * rnd(10); c.prob = 0.5f + 0.1f * rnd(6);
                 const bool follow = rnd(3) == 0;
                 std::vector<Ev> all; long long t = 0; double ppq = 0; bool stopped = false;
@@ -1494,7 +1494,7 @@ int main()
                 for (int round = 0; round < 12; ++round)
                 {
                     unsigned long long seen = 0;
-                    for (int j = 0; j < L; ++j) seen |= 1ULL << idxOf((long long) round * L + j, L, 5, seed, nullptr);
+                    for (int j = 0; j < L; ++j) seen |= 1ULL << idxOf((long long) round * L + j, L, 9, seed, nullptr);
                     CHECK(seen == ((1ULL << L) - 1), "no-repeat: round %d (loop %d seed %u) does not visit every step once", round, L, seed);
                 }
         // (c) drunk walk: inside a 256-step stretch every move is one step left, one right or stay
@@ -1503,7 +1503,7 @@ int main()
                 for (long long n = 1; n < 700; ++n)
                 {
                     if (n % 256 == 0) continue; // a new stretch starts from a fresh position
-                    const int d = (idxOf(n, L, 4, seed, nullptr) - idxOf(n - 1, L, 4, seed, nullptr) + L) % L;
+                    const int d = (idxOf(n, L, 8, seed, nullptr) - idxOf(n - 1, L, 8, seed, nullptr) + L) % L;
                     CHECK(d == 0 || d == 1 || d == L - 1, "drunk: jump of %d at step %lld (loop %d seed %u)", d, n, L, seed);
                 }
         // (d) chance mix with a single weighted order plays only that order
@@ -1513,15 +1513,15 @@ int main()
             ChanceSettings none; for (int& w : none.weight) w = 0; // no weights at all: forward
             for (long long n = 1; n < 255; ++n)
             {
-                CHECK(idxOf(n, 11, 6, 3, &f) == (idxOf(n - 1, 11, 6, 3, &f) + 1) % 11, "chance: forward-only run broke at step %lld", n);
-                CHECK(idxOf(n, 11, 6, 3, &b) == (idxOf(n - 1, 11, 6, 3, &b) + 10) % 11, "chance: backward-only run broke at step %lld", n);
-                CHECK(idxOf(n, 11, 6, 3, &none) == (idxOf(n - 1, 11, 6, 3, &none) + 1) % 11, "chance: all weights 0 must play forward (step %lld)", n);
+                CHECK(idxOf(n, 11, 10, 3, &f) == (idxOf(n - 1, 11, 10, 3, &f) + 1) % 11, "chance: forward-only run broke at step %lld", n);
+                CHECK(idxOf(n, 11, 10, 3, &b) == (idxOf(n - 1, 11, 10, 3, &b) + 10) % 11, "chance: backward-only run broke at step %lld", n);
+                CHECK(idxOf(n, 11, 10, 3, &none) == (idxOf(n - 1, 11, 10, 3, &none) + 1) % 11, "chance: all weights 0 must play forward (step %lld)", n);
             }
         }
         // (e) always inside the loop, a negative counter counts as 0, loop of 1 is step 0, the older orders are not touched by the new arguments
         {
             const ChanceSettings ch;
-            for (int dir = 4; dir <= 6; ++dir)
+            for (int dir = 8; dir <= 10; ++dir)
             {
                 for (int L : {1, 2, 5, 32}) for (long long n = -3; n < 300; ++n) { const int s = idxOf(n, L, dir, 9, &ch); CHECK(s >= 0 && s < L, "order %d out of range", dir); }
                 CHECK(idxOf(-7, 12, dir, 4, &ch) == idxOf(0, 12, dir, 4, &ch), "order %d: negative counter must count as 0", dir);
@@ -1529,14 +1529,14 @@ int main()
             }
             for (long long k = -9; k < 60; ++k) for (int d = 0; d < 4; ++d)
                 CHECK(StepSequencer::stepIndexFor(k, 9, d, d == 2, 12345) == StepSequencer::stepIndexFor(k, 9, d, d == 2, 12345, 77, &ch), "older order %d changed by the new arguments", d);
-            CHECK(StepSequencer::kNumDirections == 7 && std::string(StepSequencer::directionName(3)) == "Random" && std::string(StepSequencer::directionName(6)) == "Chance mix", "direction list");
-            for (int L : {1, 2, 9, 32}) for (int d = 4; d <= 6; ++d)
-                CHECK(StepSequencer::passPeriod(L, d, true) == L && StepSequencer::passIndex(3LL * L, L, d, true) == 3 && StepSequencer::passIndex(3LL * L + L - 1, L, d, true) == 3, "a pass of the new orders is the loop length");
+            CHECK(StepSequencer::kNumDirections == 11 && std::string(StepSequencer::directionName(3)) == "Random" && std::string(StepSequencer::directionName(8)) == "Drunk walk" && std::string(StepSequencer::directionName(10)) == "Chance mix", "direction list");
+            for (int L : {1, 2, 9, 32}) for (int d = 4; d <= 10; ++d)
+                CHECK(StepSequencer::passPeriod(L, d, true) == L && StepSequencer::passIndex(3LL * L, L, d, true) == 3 && StepSequencer::passIndex(3LL * L + L - 1, L, d, true) == 3, "a pass of every order added since v0.29 is the loop length");
         }
         // (f) through the sequencer: the notes are the orders' steps, whatever the block size, and a given SEED plays the same notes in every Logic cycle pass
         {
             std::vector<int> pat; for (int i = 0; i < 32; ++i) pat.push_back(60 + i);
-            for (int dir = 4; dir <= 6; ++dir)
+            for (int dir = 8; dir <= 10; ++dir)
                 for (int L : {7, 16, 32})
                 {
                     SeqSettings d = st; d.direction = dir; d.seed = 5; d.loopLen = L; d.chance.weight[3] = 30; d.chance.weight[5] = 30;
@@ -1550,7 +1550,7 @@ int main()
                     CHECK(match, "order %d loop %d: the sequencer does not play the order's steps (%zu notes)", dir, L, na.size());
                 }
             // Logic cycle: pass 1, jump back to the bar start, pass 2. SEED 5 = the same notes both times; SEED off = fresh notes each pass.
-            for (int dir = 4; dir <= 6; ++dir)
+            for (int dir = 8; dir <= 10; ++dir)
             {
                 const int L = 32; const long long pass = 32 * step16; // 32 steps = 8 quarter notes = 2 bars at 4/4
                 SeqSettings d = st; d.direction = dir; d.loopLen = L; d.seed = 5;
@@ -1563,6 +1563,99 @@ int main()
                 CHECK(fresh.size() == 64 && std::vector<int>(fresh.begin(), fresh.begin() + 32) != std::vector<int>(fresh.begin() + 32, fresh.end()), "order %d: SEED off must give fresh notes each pass", dir);
             }
         }
+    }
+
+    // ================================ v0.30: Converge, Diverge, Converge & Diverge, Page Jump; the re-ordered Order menu ================================
+    printf("T35 Order menu of 11 (v0.30): Converge, Diverge, Converge & Diverge, Page Jump; the old orders keep their sound\n");
+    {
+        auto at = [](long long k, int L, int dir, uint32_t seed = 5) { return StepSequencer::stepIndexFor(k, L, dir, false, 1, seed, nullptr); };
+        auto seqOf = [&](int L, int dir, long long from, long long count, uint32_t seed = 5) { std::string r; for (long long k = from; k < from + count; ++k) r += (r.empty() ? "" : " ") + std::to_string(at(k, L, dir, seed) + 1); return r; };
+        // (a) the sequences from the brief (steps numbered from 1)
+        CHECK(seqOf(8, 4, 0, 8) == "1 8 2 7 3 6 4 5", "converge, 8: %s", seqOf(8, 4, 0, 8).c_str());
+        CHECK(seqOf(5, 4, 0, 5) == "1 5 2 4 3", "converge, 5: %s", seqOf(5, 4, 0, 5).c_str());
+        CHECK(seqOf(4, 4, 0, 4) == "1 4 2 3", "converge, 4");
+        CHECK(seqOf(8, 5, 0, 8) == "5 4 6 3 7 2 8 1", "diverge, 8: %s", seqOf(8, 5, 0, 8).c_str());
+        CHECK(seqOf(5, 5, 0, 5) == "3 4 2 5 1", "diverge, 5: %s", seqOf(5, 5, 0, 5).c_str());
+        CHECK(seqOf(4, 5, 0, 4) == "3 2 4 1", "diverge, 4 (the converge pass 1 4 2 3 backwards): %s", seqOf(4, 5, 0, 4).c_str());
+        CHECK(seqOf(4, 6, 0, 12) == "1 4 2 3 3 2 4 1 1 4 2 3", "converge & diverge, 4: %s", seqOf(4, 6, 0, 12).c_str());
+        CHECK(seqOf(8, 6, 0, 16) == "1 8 2 7 3 6 4 5 5 4 6 3 7 2 8 1", "converge & diverge, 8: %s", seqOf(8, 6, 0, 16).c_str());
+        CHECK(seqOf(5, 6, 0, 10) == "1 5 2 4 3 3 4 2 5 1", "converge & diverge, 5: %s", seqOf(5, 6, 0, 10).c_str());
+        // diverge really is converge played backwards
+        for (int L = 1; L <= 32; ++L) for (int m = 0; m < L; ++m) CHECK(at(m, L, 5) == at(L - 1 - m, L, 4), "diverge is converge backwards (loop %d)", L);
+        // (b) inside 1..L for every loop length, every order, negative counters (count-in before bar 1) and large ones; seeds 1..99
+        for (int dir = 0; dir < StepSequencer::kNumDirections; ++dir)
+            for (int L = 1; L <= 32; ++L)
+                for (uint32_t seed : {1u, 5u, 99u})
+                    for (long long k : {-1000LL, -257LL, -33LL, -32LL, -17LL, -9LL, -8LL, -7LL, -2LL, -1LL, 0LL, 1LL, 7LL, 8LL, 31LL, 32LL, 33LL, 255LL, 256LL, 257LL, 100000LL, 1000001LL})
+                    {
+                        const int v = StepSequencer::stepIndexFor(k, L, dir, (k & 1) != 0, 99, seed, nullptr);
+                        CHECK(v >= 0 && v < L, "order %d loop %d seed %u k=%lld gave %d (outside 0..L-1)", dir, L, seed, k, v);
+                    }
+        for (int dir = 0; dir < StepSequencer::kNumDirections; ++dir) // (every counter in a stretch, negative too)
+            for (int L : {2, 3, 7, 8, 9, 15, 16, 17, 24, 25, 31, 32})
+                for (long long k = -150; k < 150; ++k) { const int v = at(k, L, dir, 7); CHECK(v >= 0 && v < L, "order %d loop %d k=%lld outside 0..L-1", dir, L, k); }
+        // (c) Converge, Diverge and Converge & Diverge visit every step exactly once per pass, from any starting counter (also before bar 1)
+        for (int dir = 4; dir <= 6; ++dir)
+            for (int L = 1; L <= 32; ++L)
+                for (long long start : {-96LL, -64LL, -32LL, -L * 1LL, 0LL, 32LL, 5LL * L})
+                {
+                    // a pass starts at every multiple of L
+                    const long long from = (start >= 0 ? start : start) - (((start % L) + L) % L);
+                    unsigned long long seen = 0;
+                    for (int j = 0; j < L; ++j) seen |= 1ULL << at(from + j, L, dir);
+                    CHECK(seen == ((1ULL << L) - 1), "order %d loop %d: the pass at %lld does not visit every step once", dir, L, from);
+                }
+        // (d) Converge & Diverge: odd passes are the even passes backwards, and passes before bar 1 follow the same rhythm (pass -1 is a diverge pass)
+        for (int L : {4, 5, 8, 13, 32})
+            for (long long pass = -4; pass < 4; ++pass)
+                for (int m = 0; m < L; ++m)
+                    CHECK(at(pass * L + m, L, 6) == ((pass % 2 == 0) ? at(m, L, 4) : at(m, L, 5)), "converge & diverge: pass %lld step %d (loop %d)", pass, m, L);
+        // (e) Page Jump
+        for (int L : {1, 5, 8}) for (long long k = -40; k < 80; ++k) CHECK(at(k, L, 7) == (int) (((k % L) + L) % L), "page jump with a loop of %d (one page) plays forwards (k=%lld)", L, k);
+        for (int L : {9, 12, 16, 17, 20, 24, 25, 32})
+            for (uint32_t seed : {1u, 2u, 77u})
+                for (long long visit = -6; visit < 60; ++visit)
+                {
+                    const int pages = (L + 7) / 8;
+                    const int first = at(visit * 8, L, 7, seed);
+                    CHECK(first % 8 == 0 && first / 8 < pages, "page jump loop %d: a page must start on a multiple of 8 and exist (visit %lld got %d)", L, visit, first);
+                    const int start = first, plen = std::min(8, L - start);
+                    for (int o = 0; o < 8; ++o) CHECK(at(visit * 8 + o, L, 7, seed) == start + o % plen, "page jump loop %d visit %lld offset %d: a page plays forwards (round within its own length if short)", L, visit, o);
+                }
+        { // all pages come up, the same page can come up twice in a row, and the same seed gives the same jumps
+            bool seenPage[4] = {false, false, false, false}, repeat = false; int prev = -1;
+            for (long long v = 0; v < 400; ++v) { const int pg = at(v * 8, 32, 7, 3) / 8; seenPage[pg] = true; if (pg == prev) repeat = true; prev = pg; }
+            CHECK(seenPage[0] && seenPage[1] && seenPage[2] && seenPage[3], "page jump: every page of a 32-step loop is chosen sometimes");
+            CHECK(repeat, "page jump: the same page can be picked again");
+            bool same = true, differ = false;
+            for (long long v = 0; v < 100; ++v) { same = same && at(v * 8, 32, 7, 3) == at(v * 8, 32, 7, 3); differ = differ || at(v * 8, 32, 7, 3) != at(v * 8, 32, 7, 4); }
+            CHECK(same && differ, "page jump: a seed repeats exactly, another seed jumps differently");
+            CHECK(at(0, 20, 7, 9) % 8 == 0 && at(8, 20, 7, 9) % 8 == 0, "page jump starts on a page boundary");
+        }
+        // (f) the four new orders through the sequencer: the notes are those steps, whatever the block size; Logic sync and a count-in agree
+        {
+            std::vector<int> pat; for (int i = 0; i < 32; ++i) pat.push_back(60 + i);
+            for (int dir = 4; dir <= 7; ++dir)
+                for (int L : {4, 5, 8, 20})
+                {
+                    SeqSettings d = st; d.direction = dir; d.seed = 5; d.loopLen = L;
+                    StepSequencer a, b; a.clear(); b.clear(); for (int n : pat) { a.recordNote(n, 100); b.recordNote(n, 100); }
+                    const long long steps = 100;
+                    const auto na = onNotes(run(a, d, bpm, sr, 512, steps * step16, false));
+                    const auto nb = onNotes(run(b, d, bpm, sr, 77, steps * step16, false));
+                    CHECK(na == nb, "order %d loop %d: block size changes the notes", dir, L);
+                    bool match = (long long) na.size() == steps;
+                    for (long long n = 0; n < steps && match; ++n) match = na[(size_t) n] == 60 + at(n, L, dir, 5);
+                    CHECK(match, "order %d loop %d: the sequencer does not play the order's steps (%zu notes)", dir, L, na.size());
+                }
+        }
+        // (g) the older orders are exactly what they were: indexes 0-3 unchanged, the Unofficial-Dub-Stab orders moved 4,5,6 -> 8,9,10 (golden data above is run under the new numbers)
+        CHECK(StepSequencer::directionFromPreV30(0) == 0 && StepSequencer::directionFromPreV30(1) == 1 && StepSequencer::directionFromPreV30(2) == 2 && StepSequencer::directionFromPreV30(3) == 3
+              && StepSequencer::directionFromPreV30(4) == 8 && StepSequencer::directionFromPreV30(5) == 9 && StepSequencer::directionFromPreV30(6) == 10, "old menu position -> new menu position");
+        { const char* want[11] = {"Forward", "Reverse", "Pendulum", "Random", "Converge", "Diverge", "Converge & Diverge", "Page Jump", "Drunk walk", "Random no-repeat", "Chance mix"};
+          for (int i = 0; i < 11; ++i) CHECK(std::string(StepSequencer::directionName(i)) == want[i], "menu item %d is %s", i, want[i]); }
+        // reverse still is the old backward
+        for (long long k = -20; k < 40; ++k) CHECK(at(k, 7, 1) == 6 - (int) (((k % 7) + 7) % 7), "reverse = the old backward order");
     }
 
     printf(failures ? "FAIL (%d)\n" : "PASS\n", failures);

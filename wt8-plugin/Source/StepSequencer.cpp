@@ -197,8 +197,13 @@ uint64_t StepSequencer::nextRandom()
 
 const char* StepSequencer::directionName(int d)
 {
-    static const char* n[kNumDirections] = {"Forward", "Backward", "Pendulum", "Random", "Drunk walk", "Random no-repeat", "Chance mix"};
+    static const char* n[kNumDirections] = {"Forward", "Reverse", "Pendulum", "Random", "Converge", "Diverge", "Converge & Diverge", "Page Jump", "Drunk walk", "Random no-repeat", "Chance mix"};
     return n[std::max(0, std::min(kNumDirections - 1, d))];
+}
+
+int StepSequencer::directionFromPreV30(int d)
+{
+    return (d >= 4 && d <= 6) ? d + 4 : d;
 }
 
 // ---- v0.29: drunk walk, random no-repeat, chance mix ----
@@ -222,6 +227,8 @@ uint32_t hash4(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
     h = mix32(h ^ (c + 0xC2B2AE35U));
     return mix32(h ^ (d + 0x27D4EB2FU));
 }
+// v0.30 converge, one pass (the same function as in the Fractal-Garden engine): 1 8 2 7 3 6 4 5 for eight steps
+int convergeAt(int m, int L) { return (m % 2 == 0) ? m / 2 : L - 1 - m / 2; }
 constexpr long long kEpoch = 256; // drunk walk and chance mix restart from a fresh position every 256 steps, so any step can be found quickly
 } // namespace
 
@@ -231,7 +238,7 @@ int StepSequencer::newOrderStep(long long n, int L, int direction, uint32_t seed
     if (n < 0) n = 0;
     switch (direction)
     {
-        case 5: // random no-repeat: every step once, in a new order each time round (the first step of a round can equal the last of the one before)
+        case 9: // random no-repeat: every step once, in a new order each time round (the first step of a round can equal the last of the one before)
         {
             int perm[kMaxSteps];
             for (int i = 0; i < L; ++i) perm[i] = i;
@@ -243,7 +250,7 @@ int StepSequencer::newOrderStep(long long n, int L, int direction, uint32_t seed
             }
             return perm[n % L];
         }
-        case 4: // drunk walk: each step moves one to the left (40 %), one to the right (40 %) or stays (20 %), round the loop
+        case 8: // drunk walk: each step moves one to the left (40 %), one to the right (40 %) or stays (20 %), round the loop
         {
             const uint32_t epoch = (uint32_t) ((n / kEpoch) & 0xffffffffLL);
             const int m = (int) (n % kEpoch);
@@ -256,7 +263,7 @@ int StepSequencer::newOrderStep(long long n, int L, int direction, uint32_t seed
             }
             return c;
         }
-        case 6: // chance mix: runs of random length, each in an order picked by the weights
+        case 10: // chance mix: runs of random length, each in an order picked by the weights
         {
             const ChanceSettings defaults;
             const ChanceSettings& cs = chance != nullptr ? *chance : defaults;
@@ -329,8 +336,27 @@ int StepSequencer::stepIndexFor(long long k, int L, int direction, bool pendRepe
     if (L <= 1) return 0;
     switch (direction)
     {
-        case 4: case 5: case 6: // v0.29
+        case 8: case 9: case 10: // v0.29 (numbered 4-6 until v0.30)
             return newOrderStep(k, L, direction, orderSeed, chance);
+        case 4: // v0.30 converge: the outermost steps first, jumping back and forth towards the middle (1 8 2 7 3 6 4 5 for eight steps)
+            return convergeAt((int) posMod(k, L), L);
+        case 5: // v0.30 diverge: the converge pass played backwards, from the middle out (5 4 6 3 7 2 8 1)
+            return convergeAt(L - 1 - (int) posMod(k, L), L);
+        case 6: // v0.30 converge & diverge: one converge pass, then one diverge pass, and so on
+        {
+            const int m = (int) posMod(k, L);
+            return (posMod((k - m) / L, 2) == 0) ? convergeAt(m, L) : convergeAt(L - 1 - m, L);
+        }
+        case 7: // v0.30 page jump: pages of eight steps; play a page forward, then jump to the start of a randomly chosen page (it may be the same one)
+        {
+            const int pages = (L + 7) / 8;
+            if (pages <= 1) return (int) posMod(k, L);
+            const long long visit = (k - posMod(k, 8)) / 8; // floor division: a count-in before bar 1 keeps working
+            const int offset = (int) posMod(k, 8);
+            const int page = (int) (hash4(orderSeed, (uint32_t) (visit & 0xffffffffLL), 0, 7) % (uint32_t) pages);
+            const int start = page * 8;
+            return start + offset % std::min(8, L - start); // the last page can be shorter than 8: it plays round within its own length
+        }
         case 1: // backward
             return L - 1 - (int) posMod(k, L);
         case 2: // pendulum: 1-2-3-2-1-2-3...  or, with repeated ends, 1-2-3-3-2-1-1-2-3...

@@ -504,6 +504,7 @@ juce::AudioProcessorEditor* WT8AudioProcessor::createEditor()
 void WT8AudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     apvts.state.setProperty("transpose", seqTranspose_.load(), nullptr);
+    apvts.state.setProperty("stateVersion", kStateVersion, nullptr); // v0.30: the Order menu was re-ordered; a state without this says "saved before"
     apvts.state.setProperty("uiView", uiView_.load(), nullptr); // v0.18: the step view (GRID / RING / 2 RINGS); a project without it opens in 2 RINGS
     apvts.state.setProperty("slotLoopEnd", slotAtLoopEnd_.load() ? 1 : 0, nullptr); // v0.13; a project without it switches at once, as before
     {
@@ -559,7 +560,20 @@ void WT8AudioProcessor::setStateInformation(const void* data, int sizeInBytes)
     if (auto xml = getXmlFromBinary(data, sizeInBytes))
         if (xml->hasTagName(apvts.state.getType()))
         {
-            apvts.replaceState(juce::ValueTree::fromXml(*xml));
+            juce::ValueTree loadedTree = juce::ValueTree::fromXml(*xml);
+            if ((int) loadedTree.getProperty("stateVersion", 1) < 2)
+            {
+                // v0.30: the Order menu (seq_dir) got four new choices in the middle. A project saved by an older version stores the OLD
+                // menu position, so convert it to the position the same order has now (Drunk walk 4 -> 8, Random no-repeat 5 -> 9,
+                // Chance mix 6 -> 10; Forward, Backward / Reverse, Pendulum, Random stay 0-3). Without this an old project would change its order.
+                for (int i = 0; i < loadedTree.getNumChildren(); ++i)
+                {
+                    auto child = loadedTree.getChild(i);
+                    if (child.getProperty("id").toString() == "seq_dir" && child.hasProperty("value"))
+                        child.setProperty("value", (double) StepSequencer::directionFromPreV30(juce::roundToInt((double) child.getProperty("value"))), nullptr);
+                }
+            }
+            apvts.replaceState(loadedTree);
             // (A parameter missing from an older saved state comes back at its default: JUCE's APVTS does that itself,
             // and plugin_test checks it, so a project saved by v0.3 plays as before.)
             {

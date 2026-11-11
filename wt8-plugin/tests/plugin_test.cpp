@@ -179,7 +179,7 @@ int main()
         const float loud = runBlocks(sp, 80, fin);
         check(loud > 0.02f, "probability back to 100%: sequence sounds");
         float worst = 0;
-        for (int dir = 0; dir < 7; ++dir) // v0.29: seven directions
+        for (int dir = 0; dir < 11; ++dir) // v0.30: eleven orders
         {
             setPlain(sp, "seq_dir", (float) dir); setPlain(sp, "seq_pendrep", (float) (dir & 1)); setPlain(sp, "seq_loop", (float) (dir * 3));
             setPlain(sp, "seq_seed", (float) (dir * 7)); setPlain(sp, "seq_prob", 0.7f);
@@ -200,9 +200,47 @@ int main()
             check(defOk, "v0.29: Chance mix parameters start at the Unofficial Dub Stab Plaits defaults");
             check(hintOk, "v0.29: Chance mix parameters use version hint 9 (after every older one)");
             auto* dirParam = dynamic_cast<juce::AudioParameterChoice*>(d.apvts.getParameter("seq_dir"));
-            check(dirParam != nullptr && dirParam->choices.size() == 7 && dirParam->choices[0] == "Forward" && dirParam->choices[1] == "Backward"
-                  && dirParam->choices[2] == "Pendulum" && dirParam->choices[3] == "Random" && dirParam->choices[4] == "Drunk walk"
-                  && dirParam->choices[5] == "Random no-repeat" && dirParam->choices[6] == "Chance mix", "v0.29: the older four directions keep their places, the new three come after them");
+            check(dirParam != nullptr && dirParam->choices.size() == 11 && dirParam->choices[0] == "Forward" && dirParam->choices[1] == "Reverse"
+                  && dirParam->choices[2] == "Pendulum" && dirParam->choices[3] == "Random" && dirParam->choices[4] == "Converge"
+                  && dirParam->choices[5] == "Diverge" && dirParam->choices[6] == "Converge & Diverge" && dirParam->choices[7] == "Page Jump"
+                  && dirParam->choices[8] == "Drunk walk" && dirParam->choices[9] == "Random no-repeat" && dirParam->choices[10] == "Chance mix",
+                  "v0.30: the Order menu has the eleven choices in the agreed order, with the same parameter id (seq_dir)");
+            check(dirParam != nullptr && dirParam->getVersionHint() == 2, "v0.30: seq_dir keeps its id and version hint (its place in Logic's list)");
+            // v0.30: a project saved by v0.29.x or older (no stateVersion) stores the OLD menu position; it must come back as the same ORDER.
+            {
+                const char* oldNames[7] = {"Forward", "Backward", "Pendulum", "Random", "Drunk walk", "Random no-repeat", "Chance mix"};
+                for (int oldPos = 0; oldPos < 7; ++oldPos)
+                {
+                    WT8AudioProcessor src; setPlain(src, "seq_dir", (float) oldPos); setPlain(src, "seq_seed", 4.f);
+                    juce::MemoryBlock saved; src.getStateInformation(saved);
+                    auto xmlOld = juce::AudioProcessor::getXmlFromBinary(saved.getData(), (int) saved.getSize());
+                    // make it look like a v0.29.x state: no stateVersion property, the seq_dir value is the old position
+                    check(xmlOld->hasAttribute("stateVersion"), "v0.30: a new save carries the state version");
+                    xmlOld->removeAttribute("stateVersion");
+                    juce::MemoryBlock old; juce::AudioProcessor::copyXmlToBinary(*xmlOld, old);
+                    WT8AudioProcessor dst; dst.setStateInformation(old.getData(), (int) old.getSize());
+                    const int want = StepSequencer::directionFromPreV30(oldPos);
+                    const int got = (int) getPlain(dst, "seq_dir");
+                    check(got == want && std::string(StepSequencer::directionName(got)) == (oldPos == 1 ? "Reverse" : oldNames[oldPos]),
+                          (std::string("v0.30: an old project with Order \"") + oldNames[oldPos] + "\" opens as the same order (got " + StepSequencer::directionName(got) + ")").c_str());
+                    // the same state opened a second time, after being saved by the new version, is NOT converted again
+                    juce::MemoryBlock again; dst.getStateInformation(again);
+                    WT8AudioProcessor dst2; dst2.setStateInformation(again.getData(), (int) again.getSize());
+                    check((int) getPlain(dst2, "seq_dir") == want, "v0.30: converted once, not again, when the project is saved and reopened");
+                }
+                // a new-version state keeps its Order value as it is (Diverge = 5 must not be read as the old "Random no-repeat")
+                WT8AudioProcessor nsrc; setPlain(nsrc, "seq_dir", 5.f);
+                juce::MemoryBlock nsaved; nsrc.getStateInformation(nsaved);
+                WT8AudioProcessor ndst; ndst.setStateInformation(nsaved.getData(), (int) nsaved.getSize());
+                check((int) getPlain(ndst, "seq_dir") == 5, "v0.30: a state saved by the new version keeps its Order value");
+                // an old state with no seq_dir at all (a v0.3 project) stays at Forward
+                WT8AudioProcessor src3; juce::MemoryBlock s3; src3.getStateInformation(s3);
+                auto x3 = juce::AudioProcessor::getXmlFromBinary(s3.getData(), (int) s3.getSize());
+                x3->removeAttribute("stateVersion"); while (auto* ch = x3->getChildByAttribute("id", "seq_dir")) x3->removeChildElement(ch, true);
+                juce::MemoryBlock o3; juce::AudioProcessor::copyXmlToBinary(*x3, o3);
+                WT8AudioProcessor d3; setPlain(d3, "seq_dir", 7.f); d3.setStateInformation(o3.getData(), (int) o3.getSize());
+                check((int) getPlain(d3, "seq_dir") == 0, "v0.30: an old project without an Order value opens on Forward");
+            }
             // a project saved before v0.29 (Direction = Random = 3, no Chance mix parameters) still says Random, and the new parameters take their defaults
             WT8AudioProcessor oldSrc; setPlain(oldSrc, "seq_dir", 3.f); setPlain(oldSrc, "seq_seed", 4.f); setPlain(oldSrc, "seq_cw_fwd", 77.f);
             juce::MemoryBlock oldSaved; oldSrc.getStateInformation(oldSaved);
@@ -214,10 +252,10 @@ int main()
             bool defaultsBack = true; for (int q = 0; q < 8; ++q) defaultsBack = defaultsBack && std::fabs(getPlain(loaded29, chanceIds[q]) - chanceDef[q]) < 0.01f;
             check(getPlain(loaded29, "seq_dir") == 3.f && getPlain(loaded29, "seq_seed") == 4.f && defaultsBack, "v0.29: a project saved before Chance mix keeps Direction = Random and gets the Chance mix defaults");
             // new settings survive a save and reopen
-            WT8AudioProcessor newSrc; setPlain(newSrc, "seq_dir", 6.f); setPlain(newSrc, "seq_cw_ping", 55.f); setPlain(newSrc, "seq_cw_drunk", 12.f); setPlain(newSrc, "seq_run_min", 2.f); setPlain(newSrc, "seq_run_max", 31.f);
+            WT8AudioProcessor newSrc; setPlain(newSrc, "seq_dir", 10.f); setPlain(newSrc, "seq_cw_ping", 55.f); setPlain(newSrc, "seq_cw_drunk", 12.f); setPlain(newSrc, "seq_run_min", 2.f); setPlain(newSrc, "seq_run_max", 31.f);
             juce::MemoryBlock newSaved; newSrc.getStateInformation(newSaved);
             WT8AudioProcessor newDst; newDst.setStateInformation(newSaved.getData(), (int) newSaved.getSize());
-            check(getPlain(newDst, "seq_dir") == 6.f && std::fabs(getPlain(newDst, "seq_cw_ping") - 55.f) < 0.01f && std::fabs(getPlain(newDst, "seq_cw_drunk") - 12.f) < 0.01f
+            check(getPlain(newDst, "seq_dir") == 10.f && std::fabs(getPlain(newDst, "seq_cw_ping") - 55.f) < 0.01f && std::fabs(getPlain(newDst, "seq_cw_drunk") - 12.f) < 0.01f
                   && std::fabs(getPlain(newDst, "seq_run_min") - 2.f) < 0.01f && std::fabs(getPlain(newDst, "seq_run_max") - 31.f) < 0.01f, "v0.29: Chance mix settings restore");
         }
 

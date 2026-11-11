@@ -61,7 +61,9 @@ struct SeqSettings
 
     // v0.4 playback options (the defaults reproduce v0.3 behaviour exactly)
     int   loopLen = 0;        // 0 = whole pattern; 1..32 = loop only the first N steps (clamped to the pattern length)
-    int   direction = 0;      // 0 forward, 1 backward, 2 pendulum, 3 random, 4 drunk walk, 5 random no-repeat, 6 chance mix (4-6 since v0.29)
+    // The numbers are the Order menu's positions (v0.30): 0 Forward, 1 Reverse (was "Backward"), 2 Pendulum, 3 Random, 4 Converge,
+    // 5 Diverge, 6 Converge & Diverge, 7 Page Jump, 8 Drunk walk, 9 Random no-repeat, 10 Chance mix. (Before v0.30 the last three were 4-6.)
+    int   direction = 0;
     bool  pendRepeat = false; // pendulum: the two end steps play twice (1-2-3-3-2-1) instead of once (1-2-3-2-1)
     float prob = 1.0f;        // global probability 0..1, multiplied with each step's own probability
     int   seed = 0;           // 0 = different every time playback starts; 1..n = the same random choices every time
@@ -86,11 +88,15 @@ class StepSequencer
   public:
     static constexpr int kMaxSteps = 32;
     static constexpr int kNumDivisions = 8;
-    static constexpr int kNumDirections = 7;
+    static constexpr int kNumDirections = 11;
     static constexpr int kMaxRatchet = 8;
     static double divisionQuarterNotes(int division); // 0..3 = 1/4 1/8 1/16 1/32, 4..7 = triplets
     static const char* divisionName(int division);
     static const char* directionName(int direction);
+    /** v0.30: the Order menu was re-ordered (four new orders inserted in the middle). A project saved before that stores the OLD menu
+        position (0 Forward, 1 Backward, 2 Pendulum, 3 Random, 4 Drunk walk, 5 Random no-repeat, 6 Chance mix); this gives the position the
+        same order has in the new menu (0-3 stay, 4 -> 8, 5 -> 9, 6 -> 10). Anything else is returned unchanged. */
+    static int directionFromPreV30(int oldDirection);
 
     // ---- scales (v0.5). Same 28 scales, in the same order and with the same names, as the Scripter scripts ----
     static constexpr int kNumScales = 28;
@@ -125,7 +131,7 @@ class StepSequencer
         inputs always give the same step, so playback does not depend on how the host chops audio into blocks. */
     static int stepIndexFor(long long k, int loopLength, int direction, bool pendulumRepeatEnds, uint64_t randomKey,
                             uint32_t orderSeed = 0, const ChanceSettings* chance = nullptr);
-    /** v0.29: the three newer orders (drunk walk 4, random no-repeat 5, chance mix 6). Pure functions of (orderSeed, k, loop length
+    /** v0.29: the three orders that use a hash (drunk walk 8, random no-repeat 9, chance mix 10; numbered 4-6 before v0.30). Pure functions of (orderSeed, k, loop length
         [, chance settings]): the same inputs give the same step on every pass and in every block size. orderSeed is the SEED knob
         itself (1..99) or, with SEED off, a number drawn fresh at every start. k below 0 counts as 0. */
     static int newOrderStep(long long k, int loopLength, int direction, uint32_t orderSeed, const ChanceSettings* chance);

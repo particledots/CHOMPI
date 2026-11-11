@@ -64,6 +64,8 @@ class WT8AudioProcessor : public juce::AudioProcessor
     // slots are kept as text. Only the steps belong to a slot (not direction, loop, scale, swing... and not the transpose).
     // Message thread only (the editor); the audio thread never touches the slots, it only plays seq_.
     static constexpr int kPatternSlots = 16;
+    // v0.30: saved-state version. 1 (or missing) = saved before the Order menu was re-ordered; 2 = the 11-choice Order menu.
+    static constexpr int kStateVersion = 2;
     int  getPatternSlot() const;
     bool patternSlotHasSteps(int slot) const;  // the current slot asks the live pattern, the others their saved text
     /** Saves the live pattern into the current slot, makes `slot` current and plays it from now on (an empty slot is silent). */
