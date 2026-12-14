@@ -1,0 +1,26 @@
+plugin dotriaconta-tone
+preset folder ends particledots/ipmohc/Presets
+seq_play | Seq Play |  | default 0.0000 | steps 2 | hint 1 | 0.000 .. 1.000 middle 1.000
+seq_sync | Seq Sync |  | default 0.0000 | steps 2 | hint 1 | Free, Logic
+seq_div | Seq Step Length |  | default 0.2857 | steps 8 | hint 1 | 1/4, 1/8, 1/16, 1/32, 1/4T, 1/8T, 1/16T, 1/32T
+seq_gate | Seq Gate |  | default 0.4737 | steps 2147483647 | hint 1 | 0.050 .. 1.000 middle 0.525
+seq_mute | Seq Mute |  | default 0.0000 | steps 2 | hint 1 | 0.000 .. 1.000 middle 1.000
+seq_loop | Seq Loop Length |  | default 0.0000 | steps 33 | hint 2 | 0.000 .. 32.000 middle 16.000
+seq_dir | Seq Direction |  | default 0.0000 | steps 11 | hint 2 | Forward, Reverse, Pendulum, Random, Converge, Diverge, Converge & Diverge, Page Jump, Drunk walk, Random no-repeat, Chance mix
+seq_pendrep | Seq Pendulum Repeat Ends |  | default 0.0000 | steps 2 | hint 2 | 0.000 .. 1.000 middle 1.000
+seq_prob | Seq Probability |  | default 1.0000 | steps 2147483647 | hint 2 | 0.000 .. 1.000 middle 0.500
+seq_seed | Seq Seed |  | default 0.0000 | steps 100 | hint 2 | 0.000 .. 99.000 middle 50.000
+seq_scale | Seq Scale |  | default 0.0000 | steps 29 | hint 3 | Off, Major (Ionian), Dorian, Phrygian, Lydian, Mixolydian, Aeolian (Natural Minor), Locrian, Harmonic Minor, Melodic Minor, Harmonic Major, Hungarian Minor, Phrygian Dominant, Double Harmonic (Byzantine), Neapolitan Minor, Neapolitan Major, Enigmatic, Major Pentatonic, Minor Pentatonic, Blues, Hirajoshi, In Sen, Kumoi, Iwato, Whole Tone, Octatonic (Whole-Half), Octatonic (Half-Whole), Prometheus, Chromatic
+seq_root | Seq Scale Root |  | default 0.0000 | steps 12 | hint 3 | C, C#, D, D#, E, F, F#, G, G#, A, A#, B
+seq_xpose | Seq MIDI Transpose |  | default 0.0000 | steps 2 | hint 3 | 0.000 .. 1.000 middle 1.000
+seq_swing | Seq Swing |  | default 0.0000 | steps 2147483647 | hint 4 | 50.000 .. 75.000 middle 62.500
+seq_accent | Seq Accent |  | default 0.3000 | steps 2147483647 | hint 4 | 0.000 .. 1.000 middle 0.500
+seq_octmode | Seq Octave Jump |  | default 0.0000 | steps 6 | hint 4 | Up 1 octave, Down 1 octave, Up or down 1 octave, Up 2 octaves, Down 2 octaves, Up or down 2 octaves
+seq_cw_fwd | Seq Chance Weight Forward |  | default 1.0000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_back | Seq Chance Weight Backward |  | default 0.6000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_pend | Seq Chance Weight Pendulum |  | default 0.4000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_ping | Seq Chance Weight Ping-pong |  | default 0.0000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_rand | Seq Chance Weight Random |  | default 0.2000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_drunk | Seq Chance Weight Drunk |  | default 0.0000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_run_min | Seq Chance Shortest Run |  | default 0.0968 | steps 32 | hint 9 | 1.000 .. 32.000 middle 16.000
+seq_run_max | Seq Chance Longest Run |  | default 0.4839 | steps 32 | hint 9 | 1.000 .. 32.000 middle 16.000

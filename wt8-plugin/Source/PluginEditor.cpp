@@ -664,6 +664,7 @@ WT8Editor::Knob& WT8Editor::addKnob(const juce::String& id, const juce::String& 
     s.setScrollWheelEnabled(true);
     s.getProperties().set("bipolar", bipolar);
     s.setLookAndFeel(&laf_);
+    s.setComponentID(id); // the parameter this knob drives (tests/panel_check.cpp finds it by this)
 
     // Attach first: the attachment installs its own text functions, which we then replace.
     if (proc_.apvts.getParameter(id) != nullptr) // (the MIDI effect build has no sound parameters: its hidden knobs stay unattached)
@@ -823,12 +824,15 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
     };
     playBtn_.setClickingTogglesState(true);
     muteBtn_.setClickingTogglesState(true);
+    playBtn_.setComponentID("seq_play");
+    muteBtn_.setComponentID("seq_mute");
     playAtt_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc_.apvts, "seq_play", playBtn_);
     muteAtt_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc_.apvts, "seq_mute", muteBtn_);
 
     auto fillCombo = [this](juce::ComboBox& box, const char* id) {
         if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(proc_.apvts.getParameter(id)))
             box.addItemList(choice->choices, 1);
+        box.setComponentID(id);
         addAndMakeVisible(box);
     };
     fillCombo(syncBox_, "seq_sync");
@@ -887,6 +891,7 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
     syncViewFromProcessor();
 
     pendBtn_.setClickingTogglesState(true);
+    pendBtn_.setComponentID("seq_pendrep");
     addAndMakeVisible(pendBtn_);
     addAndMakeVisible(chanceBtn_); // v0.29
     chanceBtn_.setClickingTogglesState(true);
@@ -897,6 +902,7 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
     // MIDI XPOSE: while on, the last key played sets the pattern transpose (C3 = none); RESET puts it back to 0
     addAndMakeVisible(xposeBtn_);
     xposeBtn_.setClickingTogglesState(true);
+    xposeBtn_.setComponentID("seq_xpose");
     xposeAtt_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(proc_.apvts, "seq_xpose", xposeBtn_);
     addAndMakeVisible(xposeResetBtn_);
     xposeResetBtn_.onClick = [this] { proc_.setSeqTranspose(0); };

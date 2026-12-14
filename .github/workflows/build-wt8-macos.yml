@@ -21,6 +21,26 @@ jobs:
           ./build/rate_test wt8-plugin/wavetables
           ./build/seq_test
           ./build/fx_test
+      - name: Panel checks (controls, saved projects, presets)
+        run: |
+          ./build/panel_check
+          ./build/panel_check_fx
+      - name: Panel pictures (every view of both plugins)
+        run: |
+          ./build/panel_check --snapshot build/panel-pictures
+          ./build/panel_check_fx --snapshot build/panel-pictures
+          [ "$(ls build/panel-pictures/*.png | wc -l)" -ge 35 ]
+      - uses: actions/upload-artifact@v4
+        with: { name: panel-pictures, path: build/panel-pictures }
+      - name: Check plugin codes and names
+        run: |
+          check() {
+            got=$(for k in type subtype manufacturer name; do /usr/libexec/PlistBuddy -c "Print :AudioComponents:0:$k" "$1/Contents/Info.plist"; done | tr '\n' ' ')
+            echo "::notice title=codes::$1 => $got"
+            [ "$got" = "$2 " ] || { echo "expected $2"; exit 1; }
+          }
+          check build/WT8_artefacts/Release/AU/ipmohc.component "aumu Ipmo Ptdt particledots: IPMOK"
+          check build/WT8Seq_artefacts/Release/AU/dotriaconta-tone.component "aumi Ipsq Ptdt particledots: dotriaconta-tone"
       - name: Verify universal binary (arm64 + x86_64)
         run: |
           fail=0; n=0

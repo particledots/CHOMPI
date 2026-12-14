@@ -129,6 +129,15 @@ target_include_directories(plugin_test PRIVATE Source)
 target_compile_definitions(plugin_test PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
 target_link_libraries(plugin_test PRIVATE WT8Data wt8_engine juce::juce_audio_processors juce::juce_recommended_config_flags)
 
+# Host-less checks of the window and saved data, and pictures of every view (tests/panel_check.cpp), one per plugin
+foreach(check panel_check panel_check_fx)
+  add_executable(${check} tests/panel_check.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+  target_include_directories(${check} PRIVATE Source)
+  target_compile_definitions(${check} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 WT8_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+  target_link_libraries(${check} PRIVATE WT8Data wt8_engine juce::juce_audio_utils juce::juce_audio_processors juce::juce_recommended_config_flags)
+endforeach()
+target_compile_definitions(panel_check_fx PRIVATE WT8_MIDI_FX=1)
+
 # Optional: render the editor offscreen to a PNG (used on Linux to check layout without a Mac)
 option(WT8_EDITOR_SNAPSHOT "Build editor_snapshot (renders the editor to a PNG)" OFF)
 if(WT8_EDITOR_SNAPSHOT)

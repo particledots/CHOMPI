@@ -1,0 +1,150 @@
+window 840 x 970, resizable yes, 630 x 727 to 1260 x 1455, shape 0.8660
+button "1" press group 0 shown
+button "1-16" switch group 1003 hidden
+button "10" press group 0 shown
+button "11" press group 0 shown
+button "12" press group 0 shown
+button "13" press group 0 shown
+button "14" press group 0 shown
+button "15" press group 0 shown
+button "16" press group 0 shown
+button "17-32" switch group 1003 hidden
+button "2 RINGS" switch group 1002 shown
+button "2" press group 0 shown
+button "3" press group 0 shown
+button "4" press group 0 shown
+button "5" press group 0 shown
+button "6" press group 0 shown
+button "7" press group 0 shown
+button "8" press group 0 shown
+button "9" press group 0 shown
+button "<" press group 0 shown
+button ">" press group 0 shown
+button "ACCENT" switch group 1001 shown
+button "AT LOOP END" switch group 0 shown
+button "CHANCE" switch group 0 shown greyed
+button "CLEAR" press group 0 shown
+button "COND" switch group 1001 shown
+button "COPY" switch group 0 shown greyed
+button "DEL" press group 0 shown
+button "DONE" press group 0 shown
+button "ENDS x2" switch group 0 shown greyed
+button "FOLDER" press group 0 shown
+button "GATE" switch group 1001 shown
+button "GRID" switch group 1002 shown
+button "LOAD" press group 0 shown
+button "MIDI XPOSE" switch group 0 shown
+button "MUTE" switch group 0 shown
+button "OCT" switch group 1001 shown
+button "OFF" switch group 0 shown
+button "PITCH" switch group 1001 shown
+button "PLAY" switch group 0 shown
+button "PROB" switch group 1001 shown
+button "RANDOM" press group 0 shown
+button "RATCH" switch group 1001 shown
+button "REC" switch group 0 shown
+button "RESET" press group 0 shown
+button "RESET" press group 0 shown greyed
+button "REST" press group 0 shown
+button "RETRIG" press group 0 shown
+button "RING" switch group 1002 shown
+button "SAVE" press group 0 shown
+knob attack 0.000..1.000 shown
+knob comp 0.000..1.000 shown
+knob cutoff 0.000..1.000 shown
+knob cycle 0.000..32.000 shown
+knob filterdecay 0.000..1.000 shown
+knob filterenv -1.000..1.000 shown
+knob filterkey 0.000..1.000 shown
+knob filterlfodepth 0.000..1.000 shown
+knob filterlforate 0.000..1.000 shown
+knob filtervel 0.000..1.000 shown
+knob fx 0.000..1.000 shown
+knob fxtime 0.000..1.000 shown
+knob gain 0.000..1.000 shown
+knob octave -1.000..1.000 shown
+knob output -12.000..36.000 shown
+knob pan 0.000..1.000 shown
+knob pitch -12.000..12.000 shown
+knob pitchlfodepth 0.000..1.000 shown
+knob pitchlforate 0.000..1.000 shown
+knob release 0.000..1.000 shown
+knob resonance 0.000..1.000 shown
+knob seq_accent 0.000..1.000 shown
+knob seq_cw_back 0.000..100.000 shown
+knob seq_cw_drunk 0.000..100.000 shown
+knob seq_cw_fwd 0.000..100.000 shown
+knob seq_cw_pend 0.000..100.000 shown
+knob seq_cw_ping 0.000..100.000 shown
+knob seq_cw_rand 0.000..100.000 shown
+knob seq_gate 0.050..1.000 shown
+knob seq_loop 0.000..32.000 shown
+knob seq_prob 0.000..1.000 shown
+knob seq_run_max 1.000..32.000 shown
+knob seq_run_min 1.000..32.000 shown
+knob seq_seed 0.000..99.000 shown
+knob seq_swing 50.000..75.000 shown
+knob table 1.000..7.000 shown
+list  [1x, 2x, 3x, 4x, 5x, 6x, 7x, 8x, 9x, 10x, 11x, 12x, 13x, 14x, 15x, 16x] shown
+list  [INIT (defaults), Starter 01, Starter 02, Starter 03, Starter 04, Starter 05, Starter 06, Starter 07, Starter 08, Starter 09, Starter 10, Starter 11, Starter 12, Starter 13, Starter 14] shown
+list filterlfoshape [Triangle, Sine, Saw down, Saw up, Square, Sample & hold] shown
+list filterlfosync [Free rate, Sync 8 bars, Sync 4 bars, Sync 2 bars, Sync 1 bar, Sync 1/2, Sync 1/4 dot, Sync 1/4, Sync 1/4T, Sync 1/8 dot, Sync 1/8, Sync 1/8T, Sync 1/16, Sync 1/16T, Sync 1/32] shown
+list filtertype [DJ, Low-pass, High-pass, Band-pass] shown
+list pitchlfoshape [Triangle, Sine, Saw down, Saw up, Square, Sample & hold] shown
+list pitchlfosync [Free rate, Sync 8 bars, Sync 4 bars, Sync 2 bars, Sync 1 bar, Sync 1/2, Sync 1/4 dot, Sync 1/4, Sync 1/4T, Sync 1/8 dot, Sync 1/8, Sync 1/8T, Sync 1/16, Sync 1/16T, Sync 1/32] shown
+list seq_dir [Forward, Reverse, Pendulum, Random, Converge, Diverge, Converge & Diverge, Page Jump, Drunk walk, Random no-repeat, Chance mix] shown
+list seq_div [1/4, 1/8, 1/16, 1/32, 1/4T, 1/8T, 1/16T, 1/32T] shown
+list seq_octmode [Up 1 octave, Down 1 octave, Up or down 1 octave, Up 2 octaves, Down 2 octaves, Up or down 2 octaves] shown
+list seq_root [C, C#, D, D#, E, F, F#, G, G#, A, A#, B] shown
+list seq_scale [Off, Major (Ionian), Dorian, Phrygian, Lydian, Mixolydian, Aeolian (Natural Minor), Locrian, Harmonic Minor, Melodic Minor, Harmonic Major, Hungarian Minor, Phrygian Dominant, Double Harmonic (Byzantine), Neapolitan Minor, Neapolitan Major, Enigmatic, Major Pentatonic, Minor Pentatonic, Blues, Hirajoshi, In Sen, Kumoi, Iwato, Whole Tone, Octatonic (Whole-Half), Octatonic (Half-Whole), Prometheus, Chromatic] shown
+list seq_sync [Free, Logic] shown
+text "" shown
+text "0 st" shown
+text "ACCENT" shown
+text "ATTACK" shown
+text "BACK" shown
+text "BOOST" shown
+text "CHAIN" shown
+text "COMP / SAT" shown
+text "CUTOFF" shown
+text "DELAY / REVERB" shown
+text "DIRECTION" shown
+text "DRUNK" shown
+text "EDIT" shown
+text "FILT DECAY" shown
+text "FILT ENV" shown
+text "FILTER DEPTH" shown
+text "FILTER RATE" shown
+text "FRAME" shown
+text "FWD" shown
+text "GAIN" shown
+text "GATE" shown
+text "KEY" shown
+text "LANE" shown
+text "LONGEST" shown
+text "LOOP" shown
+text "OCT JUMP" shown
+text "OCTAVE" shown
+text "PAN" shown
+text "PATTERN" shown
+text "PEND" shown
+text "PING-PONG" shown
+text "PITCH DEPTH" shown
+text "PITCH RATE" shown
+text "PITCH" shown
+text "PLAY" shown
+text "PROB" shown
+text "RANDOM" shown
+text "RELEASE" shown
+text "RESONANCE" shown
+text "ROOT" shown
+text "SCALE" shown
+text "SEED" shown
+text "SHORTEST" shown
+text "SLOT 1 PLAYS" shown
+text "STEP" shown
+text "SWING" shown
+text "SYNC" shown
+text "TIME" shown
+text "VEL" shown
+text "WAVETABLE" shown

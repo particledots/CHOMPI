@@ -1,0 +1,53 @@
+plugin IPMOK
+preset folder ends particledots/ipmohc/Presets
+table | Wavetable |  | default 0.0000 | steps 7 | hint 1 | 1.000 .. 7.000 middle 4.000
+cycle | Frame |  | default 0.0000 | steps 33 | hint 1 | 0.000 .. 32.000 middle 16.000
+octave | Octave |  | default 0.5000 | steps 3 | hint 1 | -1.000 .. 1.000 middle 0.000
+pitch | Pitch (semitones) |  | default 0.5000 | steps 2147483647 | hint 1 | -12.000 .. 12.000 middle 0.000
+attack | Attack |  | default 0.0000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+release | Release |  | default 0.0000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+cutoff | Filter Cutoff |  | default 0.5000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+resonance | Filter Resonance |  | default 0.6300 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+fx | Delay <-> Reverb |  | default 0.5000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+fxtime | Delay / Reverb Time |  | default 0.4000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+pitchlfodepth | Pitch LFO Depth |  | default 0.0000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+pitchlforate | Pitch LFO Rate |  | default 0.5800 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+filterlfodepth | Filter LFO Depth |  | default 0.0000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+filterlforate | Filter LFO Rate |  | default 0.5800 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+gain | Gain |  | default 0.8400 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+pan | Pan |  | default 0.5000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+comp | Compressor <-> Saturation |  | default 0.0000 | steps 2147483647 | hint 1 | 0.000 .. 1.000 middle 0.500
+output | Output Boost (dB) |  | default 0.6667 | steps 2147483647 | hint 1 | -12.000 .. 36.000 middle 12.000
+seq_play | Seq Play |  | default 0.0000 | steps 2 | hint 1 | 0.000 .. 1.000 middle 1.000
+seq_sync | Seq Sync |  | default 0.0000 | steps 2 | hint 1 | Free, Logic
+seq_div | Seq Step Length |  | default 0.2857 | steps 8 | hint 1 | 1/4, 1/8, 1/16, 1/32, 1/4T, 1/8T, 1/16T, 1/32T
+seq_gate | Seq Gate |  | default 0.4737 | steps 2147483647 | hint 1 | 0.050 .. 1.000 middle 0.525
+seq_mute | Seq Mute |  | default 0.0000 | steps 2 | hint 1 | 0.000 .. 1.000 middle 1.000
+seq_loop | Seq Loop Length |  | default 0.0000 | steps 33 | hint 2 | 0.000 .. 32.000 middle 16.000
+seq_dir | Seq Direction |  | default 0.0000 | steps 11 | hint 2 | Forward, Reverse, Pendulum, Random, Converge, Diverge, Converge & Diverge, Page Jump, Drunk walk, Random no-repeat, Chance mix
+seq_pendrep | Seq Pendulum Repeat Ends |  | default 0.0000 | steps 2 | hint 2 | 0.000 .. 1.000 middle 1.000
+seq_prob | Seq Probability |  | default 1.0000 | steps 2147483647 | hint 2 | 0.000 .. 1.000 middle 0.500
+seq_seed | Seq Seed |  | default 0.0000 | steps 100 | hint 2 | 0.000 .. 99.000 middle 50.000
+seq_scale | Seq Scale |  | default 0.0000 | steps 29 | hint 3 | Off, Major (Ionian), Dorian, Phrygian, Lydian, Mixolydian, Aeolian (Natural Minor), Locrian, Harmonic Minor, Melodic Minor, Harmonic Major, Hungarian Minor, Phrygian Dominant, Double Harmonic (Byzantine), Neapolitan Minor, Neapolitan Major, Enigmatic, Major Pentatonic, Minor Pentatonic, Blues, Hirajoshi, In Sen, Kumoi, Iwato, Whole Tone, Octatonic (Whole-Half), Octatonic (Half-Whole), Prometheus, Chromatic
+seq_root | Seq Scale Root |  | default 0.0000 | steps 12 | hint 3 | C, C#, D, D#, E, F, F#, G, G#, A, A#, B
+seq_xpose | Seq MIDI Transpose |  | default 0.0000 | steps 2 | hint 3 | 0.000 .. 1.000 middle 1.000
+seq_swing | Seq Swing |  | default 0.0000 | steps 2147483647 | hint 4 | 50.000 .. 75.000 middle 62.500
+seq_accent | Seq Accent |  | default 0.3000 | steps 2147483647 | hint 4 | 0.000 .. 1.000 middle 0.500
+seq_octmode | Seq Octave Jump |  | default 0.0000 | steps 6 | hint 4 | Up 1 octave, Down 1 octave, Up or down 1 octave, Up 2 octaves, Down 2 octaves, Up or down 2 octaves
+pitchlfoshape | Pitch LFO Shape |  | default 0.0000 | steps 6 | hint 5 | Triangle, Sine, Saw down, Saw up, Square, Sample & hold
+filterlfoshape | Filter LFO Shape |  | default 0.0000 | steps 6 | hint 5 | Triangle, Sine, Saw down, Saw up, Square, Sample & hold
+pitchlfosync | Pitch LFO Sync |  | default 0.0000 | steps 15 | hint 8 | Free rate, Sync 8 bars, Sync 4 bars, Sync 2 bars, Sync 1 bar, Sync 1/2, Sync 1/4 dot, Sync 1/4, Sync 1/4T, Sync 1/8 dot, Sync 1/8, Sync 1/8T, Sync 1/16, Sync 1/16T, Sync 1/32
+filterlfosync | Filter LFO Sync |  | default 0.0000 | steps 15 | hint 8 | Free rate, Sync 8 bars, Sync 4 bars, Sync 2 bars, Sync 1 bar, Sync 1/2, Sync 1/4 dot, Sync 1/4, Sync 1/4T, Sync 1/8 dot, Sync 1/8, Sync 1/8T, Sync 1/16, Sync 1/16T, Sync 1/32
+filtertype | Filter Type |  | default 0.0000 | steps 4 | hint 6 | DJ, Low-pass, High-pass, Band-pass
+filterkey | Filter Key Tracking |  | default 0.0000 | steps 2147483647 | hint 6 | 0.000 .. 1.000 middle 0.500
+filtervel | Filter Velocity |  | default 0.0000 | steps 2147483647 | hint 6 | 0.000 .. 1.000 middle 0.500
+filterenv | Filter Envelope Amount |  | default 0.5000 | steps 2147483647 | hint 7 | -1.000 .. 1.000 middle 0.000
+filterdecay | Filter Envelope Decay |  | default 0.4000 | steps 2147483647 | hint 7 | 0.000 .. 1.000 middle 0.500
+seq_cw_fwd | Seq Chance Weight Forward |  | default 1.0000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_back | Seq Chance Weight Backward |  | default 0.6000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_pend | Seq Chance Weight Pendulum |  | default 0.4000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_ping | Seq Chance Weight Ping-pong |  | default 0.0000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_rand | Seq Chance Weight Random |  | default 0.2000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_cw_drunk | Seq Chance Weight Drunk |  | default 0.0000 | steps 101 | hint 9 | 0.000 .. 100.000 middle 50.000
+seq_run_min | Seq Chance Shortest Run |  | default 0.0968 | steps 32 | hint 9 | 1.000 .. 32.000 middle 16.000
+seq_run_max | Seq Chance Longest Run |  | default 0.4839 | steps 32 | hint 9 | 1.000 .. 32.000 middle 16.000
