@@ -2,11 +2,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
 #include "RingLayout.h"
+#include "Style.h"
 #include <functional>
 #include <memory>
 #include <vector>
 
-// Look: dark matte panel, amber value arcs, small-caps labels. Pure JUCE drawing, no image assets.
+// The "gold sections" look (see Style.h). Pure JUCE drawing; the only assets are the two fonts.
 class IpmohcLookAndFeel : public juce::LookAndFeel_V4
 {
   public:
@@ -16,10 +17,19 @@ class IpmohcLookAndFeel : public juce::LookAndFeel_V4
     juce::Font getLabelFont(juce::Label&) override;
     juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override;
     juce::Font getComboBoxFont(juce::ComboBox&) override;
+    juce::Font getPopupMenuFont() override { return PdStyle::font(13.0f); }
+    void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
+    void drawButtonText(juce::Graphics&, juce::TextButton&, bool over, bool down) override;
+    float buttonTextRoom(const juce::Button&) const;
+    float scale = 1.0f; // window size / default size, set by the editor's resized()
     // v0.15: JUCE reserves a fixed 30 px for the arrow, so at the small window sizes (boxes < 50 px) almost no room was left for the text
     void drawComboBox(juce::Graphics&, int width, int height, bool isButtonDown, int buttonX, int buttonY,
                       int buttonW, int buttonH, juce::ComboBox&) override;
     void positionComboBoxText(juce::ComboBox&, juce::Label&) override;
+    void drawComboBoxTextWhenNothingSelected(juce::Graphics&, juce::ComboBox&, juce::Label&) override; // "PRESET"
+
+  private:
+    juce::SharedResourcePointer<PdStyle::Faces> faces_; // keeps the two fonts loaded while a window is open
 };
 
 // 32 clickable steps (2 rows of 16, or since v0.7 optionally one ring of 16 per page, or two rings side by side) with seven lanes.
@@ -154,6 +164,7 @@ class WT8Editor : public juce::AudioProcessorEditor, private juce::Timer
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    std::vector<juce::Rectangle<int>> frameBounds() const; // the section frames as laid out (for tests/panel_check.cpp)
 
   private:
     void timerCallback() override;
@@ -219,6 +230,17 @@ class WT8Editor : public juce::AudioProcessorEditor, private juce::Timer
     WT8AudioProcessor& proc_;
     IpmohcLookAndFeel laf_;
 
+    // the fixed artwork (title, frames, flow lines), kept as an image so that live parts repaint cheaply
+    struct Backdrop : public juce::Component
+    {
+        explicit Backdrop(WT8Editor& e) : editor(e) { setOpaque(true); setBufferedToImage(true); setInterceptsMouseClicks(false, false); }
+        void paint(juce::Graphics& g) override { editor.paintBackdrop(g); }
+        WT8Editor& editor;
+    };
+    Backdrop backdrop_{*this};
+    void paintBackdrop(juce::Graphics&);
+    void paintFlowLines(juce::Graphics&, float scale);
+
     std::vector<std::unique_ptr<Knob>> knobs_;
     std::vector<Group> row1_, row2_;
 
@@ -254,7 +276,8 @@ class WT8Editor : public juce::AudioProcessorEditor, private juce::Timer
     juce::Rectangle<int> chanceAnchor_; // where resized() wants the pop-over (top left of the row under DIRECTION)
     void layoutChancePanel();
     void showChancePanel(bool show);
-    juce::Rectangle<int> seqBounds_;
+    struct Frame { juce::String title; juce::Rectangle<int> bounds; };
+    std::vector<Frame> seqFrames_;
     std::vector<juce::Rectangle<int>> seqDividers_; // v0.15: thin lines between control groups in a sequencer row
     juce::Label rowEditLabel_, rowPlayLabel_;       // v0.15 (six-row layout only): captions for the two new rows
     // v0.16 slot chaining (the CHAIN row): CHAIN on / off, how many passes the playing slot plays, and the order the chain will follow

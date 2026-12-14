@@ -5,7 +5,10 @@
 //   panel_check --write-golden    record them again (only when a change to controls or saved data is INTENDED)
 //   panel_check --snapshot DIR    draw pictures of every view of the window into DIR
 //
-// What is checked: the control list Logic sees (ids, names, ranges, defaults, choices), the controls on screen (none added,
+// The window itself: controls do not overlap and sit inside their section frames at every size, every text fits, the title
+// keeps clear of its ornament lines in the drawn pixels, and a moving step is much cheaper to draw than the whole window.
+//
+// What is also checked: the control list Logic sees (ids, names, ranges, defaults, choices), the controls on screen (none added,
 // removed or renamed; the window's sizes), that each control still drives its setting, and that a project and presets saved
 // by v0.30.0 still load with the same values.
 #include "PluginEditor.h"
@@ -306,7 +309,7 @@ struct View
     const char* lane = "PITCH";
     const char* view = "GRID";
     int page = 0, hover = 0, width = 0;
-    bool chance = false, rec = false, queued = false, chain = false, copy = false, userTable = false;
+    bool chance = false, rec = false, queued = false, chain = false, copy = false, userTable = false, preset = false;
 };
 
 static juce::TextButton* findButton(juce::Component& root, const juce::String& text, int group = -1)
@@ -361,6 +364,7 @@ static std::unique_ptr<juce::AudioProcessorEditor> openView(WT8AudioProcessor& p
         juce::String msg;
         p.loadUserTable(2, wav, msg);
     }
+    if (v.preset && !WT8_MIDI_FX) { p.loadStarterPreset(0); setParam(p, "cutoff", 0.33f); } // "* Starter 01": changed since it was loaded
     p.setUiView(juce::String(v.view) == "GRID" ? 0 : juce::String(v.view) == "RING" ? 1 : 2);
 
     std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());
@@ -394,6 +398,7 @@ static std::vector<View> allViews()
     { View x{"11-smallest"}; x.width = kBaseW * 3 / 4; v.push_back(x); }
     { View x{"12-largest"}; x.width = kBaseW * 3 / 2; v.push_back(x); }
     { View x{"13-smallest-chance"}; x.width = kBaseW * 3 / 4; x.chance = true; v.push_back(x); }
+    { View x{"14-changed-preset"}; x.preset = true; v.push_back(x); }
     return v;
 }
 
@@ -402,7 +407,7 @@ static void writeSnapshots(const juce::File& dir)
     dir.createDirectory();
     for (const auto& v : allViews())
     {
-        if (WT8_MIDI_FX && v.userTable) continue;
+        if (WT8_MIDI_FX && (v.userTable || v.preset)) continue;
         WT8AudioProcessor p;
         auto ed = openView(p, v);
         const auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, 1.0f);
@@ -412,6 +417,192 @@ static void writeSnapshots(const juce::File& dir)
         f.deleteFile();
         juce::FileOutputStream out(f);
         juce::PNGImageFormat().writeImageToStream(img, out);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ 5. layout and words
+
+static bool isControl(juce::Component& c)
+{
+    return dynamic_cast<juce::Slider*>(&c) || dynamic_cast<juce::Button*>(&c) || dynamic_cast<juce::ComboBox*>(&c)
+        || dynamic_cast<juce::Label*>(&c) || dynamic_cast<StepGrid*>(&c) || dynamic_cast<TableView*>(&c);
+}
+
+static juce::String describeControl(juce::Component& c)
+{
+    juce::String what = "part";
+    if (auto* b = dynamic_cast<juce::Button*>(&c)) what = "button " + b->getButtonText();
+    else if (auto* l = dynamic_cast<juce::Label*>(&c)) what = "text " + l->getText();
+    else if (c.getComponentID().isNotEmpty()) what = c.getComponentID();
+    else if (dynamic_cast<StepGrid*>(&c)) what = "steps";
+    else if (dynamic_cast<TableView*>(&c)) what = "table picture";
+    return what + " " + c.getBounds().toString();
+}
+
+static void checkLayout(juce::Component& parent, const juce::String& where)
+{
+    std::vector<juce::Component*> v;
+    for (auto* c : parent.getChildren())
+        if (c->isVisible() && isControl(*c)) v.push_back(c);
+    for (size_t i = 0; i < v.size(); ++i)
+    {
+        CHECK(!v[i]->getBounds().isEmpty() && parent.getLocalBounds().contains(v[i]->getBounds()),
+              "%s: %s is not inside its area", where.toRawUTF8(), describeControl(*v[i]).toRawUTF8());
+        for (size_t j = i + 1; j < v.size(); ++j)
+            CHECK(!v[i]->getBounds().intersects(v[j]->getBounds()), "%s: %s overlaps %s", where.toRawUTF8(),
+                  describeControl(*v[i]).toRawUTF8(), describeControl(*v[j]).toRawUTF8());
+    }
+    for (auto* c : parent.getChildren())
+        if (c->isVisible() && !isControl(*c)) checkLayout(*c, where);
+}
+
+static void checkWords(juce::Component& c, const juce::String& where)
+{
+    if (!c.isVisible()) return;
+    if (auto* b = dynamic_cast<juce::TextButton*>(&c))
+    {
+        if (auto* laf = dynamic_cast<IpmohcLookAndFeel*>(&b->getLookAndFeel()); laf != nullptr && dynamic_cast<SlotButton*>(b) == nullptr)
+        {
+            const float w = PdStyle::widthOf(b->getButtonText(), laf->getTextButtonFont(*b, b->getHeight()));
+            CHECK(w <= laf->buttonTextRoom(*b) + 0.5f, "%s: \"%s\" does not fit its button (%.1f > %.1f)", where.toRawUTF8(),
+                  b->getButtonText().toRawUTF8(), w, laf->buttonTextRoom(*b));
+        }
+        return;
+    }
+    if (auto* box = dynamic_cast<juce::ComboBox*>(&c))
+    {
+        const float s = dynamic_cast<IpmohcLookAndFeel&>(box->getLookAndFeel()).scale;
+        const float room = (float) box->getWidth() - 30.0f * s;
+        for (int i = 0; i < box->getNumItems(); ++i)
+        {
+            const auto item = box->getItemText(i);
+            const float w = PdStyle::widthOf(item, PdStyle::fitted(item, room, 11.0f * s, 0.4f * s));
+            CHECK(w <= room + 0.5f, "%s: \"%s\" does not fit its list (%.1f > %.1f)", where.toRawUTF8(), item.toRawUTF8(), w, room);
+        }
+        return;
+    }
+    if (auto* s = dynamic_cast<juce::Slider*>(&c))
+    {
+        for (auto* child : s->getChildren())
+            if (auto* l = dynamic_cast<juce::Label*>(child))
+            {
+                const auto f = l->getLookAndFeel().getLabelFont(*l);
+                for (double p : {0.0, 0.2, 0.5, 0.8, 1.0})
+                {
+                    const auto t = s->getTextFromValue(s->proportionOfLengthToValue(p));
+                    const float w = PdStyle::widthOf(t, f);
+                    CHECK(w <= (float) l->getWidth() - 2.0f, "%s: value \"%s\" does not fit (%.1f > %d)", where.toRawUTF8(), t.toRawUTF8(), w, l->getWidth());
+                }
+            }
+        return;
+    }
+    if (auto* l = dynamic_cast<juce::Label*>(&c))
+    {
+        const auto t = l->getText();
+        if (!t.startsWith("USER: ") && !t.contains(" x1  >")) // a file name, and the chain order, may be cut short
+        {
+            const float room = (float) l->getBorderSize().subtractedFrom(l->getLocalBounds()).getWidth();
+            const float w = PdStyle::widthOf(t, l->getLookAndFeel().getLabelFont(*l));
+            CHECK(w <= room + 0.5f, "%s: \"%s\" does not fit (%.1f > %.1f)", where.toRawUTF8(), t.toRawUTF8(), w, room);
+        }
+        return;
+    }
+    for (auto* child : c.getChildren()) checkWords(*child, where);
+}
+
+static void testLayout()
+{
+    std::vector<View> views;
+    for (auto& v : allViews())
+        if (juce::String(v.name) != "02-grid" || juce::String(v.lane) == "PROB") views.push_back(v);
+    for (const float zoom : {0.75f, 0.85f, 1.0f, 1.25f, 1.5f})
+        for (auto v : views)
+        {
+            if (v.width != 0 || (WT8_MIDI_FX && (v.userTable || v.preset))) continue;
+            v.width = juce::roundToInt(kBaseW * zoom);
+            WT8AudioProcessor p;
+            auto ed = openView(p, v);
+            const juce::String where = juce::String(v.name) + " at " + juce::String(juce::roundToInt(zoom * 100)) + "%";
+            checkLayout(*ed, where);
+            checkWords(*ed, where);
+            // everything under the header sits inside one section frame
+            const auto frames = dynamic_cast<WT8Editor&>(*ed).frameBounds();
+            for (auto* c : ed->getChildren())
+            {
+                if (!c->isVisible() || !isControl(*c) || c->getY() < juce::roundToInt(60 * zoom * (WT8_MIDI_FX ? 0.9f : 1.0f))) continue;
+                bool in = false;
+                for (auto& f : frames) in = in || f.reduced(1).contains(c->getBounds());
+                CHECK(in, "%s: %s is not inside a section frame", where.toRawUTF8(), describeControl(*c).toRawUTF8());
+            }
+        }
+}
+
+// ------------------------------------------------------------------------------------------------ 6. the title, in the drawn pixels
+
+static void testTitle()
+{
+    for (const float zoom : {0.75f, 0.85f, 1.0f, 1.25f, 1.5f})
+    {
+        WT8AudioProcessor p;
+        View v{"title"};
+        v.width = juce::roundToInt(kBaseW * zoom);
+        auto ed = openView(p, v);
+        const auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, 1.0f);
+        const auto h = PdStyle::header(WT8_MIDI_FX != 0);
+        const float s = (float) ed->getWidth() / (float) kBaseW;
+        auto lit = [&](float fromX, float toX) { // pixels that are not the black panel, in the title's row
+            int n = 0;
+            for (int x = juce::roundToInt(std::ceil(fromX * s)); x < juce::roundToInt(std::floor(toX * s)); ++x)
+                for (int y = juce::roundToInt((h.y - 11.0f) * s); y < juce::roundToInt((h.y + 9.0f) * s); ++y)
+                    if (img.getPixelAt(x, y).getRed() > 60) ++n;
+            return n;
+        };
+        const int pc = juce::roundToInt(zoom * 100);
+        CHECK(h.brandRight + 8.0f < h.lineLeft - 2.0f, "the left ornament line runs into PARTICLEDOTS");
+        CHECK(lit(h.brandRight + 3.0f, h.lineLeft - 3.0f) == 0, "%d%%: something drawn between PARTICLEDOTS and the line", pc);
+        CHECK(lit(h.titleLeft - 9.0f, h.titleLeft - 2.0f) == 0, "%d%%: the title touches the left ornament", pc);
+        CHECK(lit(h.titleRight + 2.0f, h.titleRight + 9.0f) == 0, "%d%%: the title touches the right ornament", pc);
+        CHECK(lit(h.titleLeft - 1.0f, h.titleLeft + 8.0f) > 0 && lit(h.titleRight - 8.0f, h.titleRight + 1.0f) > 0,
+              "%d%%: the title is not where it was measured", pc);
+        CHECK(lit(h.lineLeft, h.titleLeft - 13.0f) > 0 && lit(h.titleRight + 13.0f, h.lineRight) > 0, "%d%%: ornament lines missing", pc);
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ 7. drawing cost
+
+static double paintMs(juce::Component& c, juce::Rectangle<int> clip, int times)
+{
+    juce::Image img(juce::Image::ARGB, c.getWidth(), c.getHeight(), true, juce::SoftwareImageType());
+    { juce::Graphics g(img); c.paintEntireComponent(g, true); } // fills the backdrop's cache first
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    for (int i = 0; i < times; ++i)
+    {
+        juce::Graphics g(img);
+        g.reduceClipRegion(clip);
+        c.paintEntireComponent(g, true);
+    }
+    return (juce::Time::getMillisecondCounterHiRes() - t0) / times;
+}
+
+static void testDrawingCost()
+{
+    for (const char* view : {"GRID", "2 RINGS"})
+    {
+        WT8AudioProcessor p;
+        View v{"cost"};
+        v.view = view;
+        auto ed = openView(p, v);
+        juce::Component* grid = nullptr;
+        for (auto* c : ed->getChildren()) if (dynamic_cast<StepGrid*>(c)) grid = c;
+        auto* backdrop = ed->getChildComponent(0);
+        juce::Component* knob = nullptr;
+        for (auto* c : ed->getChildren()) if (c->getComponentID() == "seq_gate") knob = c;
+        const double step = paintMs(*ed, grid->getBounds(), 40), turn = paintMs(*ed, knob->getBounds(), 40);
+        backdrop->setBufferedToImage(false);
+        const double whole = paintMs(*ed, ed->getLocalBounds(), 20);
+        std::printf("drawing (%s, %s): a step %.2f ms, a knob %.2f ms, the whole window %.2f ms\n", flavour(), view, step, turn, whole);
+        CHECK(step < 0.75 * whole, "drawing the steps again costs nearly as much as the whole window (%.2f of %.2f ms)", step, whole);
+        CHECK(turn < 0.25 * whole, "drawing a knob again costs too much (%.2f of %.2f ms)", turn, whole);
     }
 }
 
@@ -443,6 +634,9 @@ int main(int argc, char** argv)
     testControlsDrive();
     testSavedProject(golden, write);
     testPresets(golden, write);
+    testLayout();
+    testTitle();
+    testDrawingCost();
 
     std::printf("panel checks (%s): %d checks, %d failed\n", flavour(), checks, failures);
     return failures == 0 ? 0 : 1;

@@ -1,23 +1,10 @@
 #include "PluginEditor.h"
 #include "WavetableImport.h"
 
+using namespace PdStyle;
+
 namespace
 {
-const juce::Colour kBg      (0xff17181b);
-const juce::Colour kPanel   (0xff212327);
-const juce::Colour kEdge    (0xff34373d);
-const juce::Colour kAccent  (0xffe8a33d);
-const juce::Colour kText    (0xffd3d6db);
-const juce::Colour kDim     (0xff7f858f);
-const juce::Colour kValue   (0xffeef0f3); // v0.25: knob values
-const juce::Colour kLabel   (0xffb9bfc9); // v0.26: knob names (kDim was hard to read on the dark panels)
-const juce::Colour kTrack   (0xff3a3d44);
-
-juce::Font makeFont(float height, bool bold = false)
-{
-    return juce::Font(juce::FontOptions(height, bold ? juce::Font::bold : juce::Font::plain));
-}
-
 // v0.15: six sequencer rows (EDIT, PLAY, DIRECTION, SCALE, LANE, PATTERN) made the window 36 px taller than v0.14 (840 x 898);
 // v0.16: a seventh row (CHAIN) makes it another 36 px taller
 #if WT8_MIDI_FX
@@ -36,112 +23,174 @@ constexpr int kKnobRowsH = 378;
 // ---------------------------------------------------------------------------------------------
 IpmohcLookAndFeel::IpmohcLookAndFeel()
 {
-    setColour(juce::Slider::textBoxTextColourId, kValue); // v0.25: the value is the stronger element, the name above it the dimmer one
+    setColour(juce::Slider::textBoxTextColourId, muted());
     setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
     setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-    setColour(juce::Slider::textBoxHighlightColourId, kAccent.withAlpha(0.35f));
-    setColour(juce::Label::textColourId, kText);
-    setColour(juce::TextEditor::backgroundColourId, kBg);
-    setColour(juce::TextEditor::textColourId, kText);
-    setColour(juce::TextEditor::outlineColourId, kAccent);
-    setColour(juce::TextEditor::focusedOutlineColourId, kAccent);
-    setColour(juce::CaretComponent::caretColourId, kAccent);
-    setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2d2f35));
-    setColour(juce::TextButton::buttonOnColourId, kAccent);
-    setColour(juce::TextButton::textColourOffId, kText);
-    setColour(juce::TextButton::textColourOnId, kBg);
-    setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff2d2f35));
-    setColour(juce::ComboBox::textColourId, kText);
-    setColour(juce::ComboBox::outlineColourId, kEdge);
-    setColour(juce::ComboBox::arrowColourId, kDim);
-    setColour(juce::PopupMenu::backgroundColourId, kPanel);
-    setColour(juce::PopupMenu::textColourId, kText);
-    setColour(juce::PopupMenu::highlightedBackgroundColourId, kAccent);
-    setColour(juce::PopupMenu::highlightedTextColourId, kBg);
-    setColour(juce::PopupMenu::headerTextColourId, kAccent); // v0.9: the STARTER / USER headings in the preset list
+    setColour(juce::Slider::textBoxHighlightColourId, lampFill());
+    setColour(juce::Label::textColourId, text());
+    setColour(juce::TextEditor::backgroundColourId, panel());
+    setColour(juce::TextEditor::textColourId, text());
+    setColour(juce::TextEditor::highlightColourId, lampFill());
+    setColour(juce::TextEditor::outlineColourId, gold());
+    setColour(juce::TextEditor::focusedOutlineColourId, gold());
+    setColour(juce::CaretComponent::caretColourId, text());
+    setColour(juce::TextButton::textColourOffId, text());
+    setColour(juce::TextButton::textColourOnId, text());
+    setColour(juce::ComboBox::backgroundColourId, panel());
+    setColour(juce::ComboBox::textColourId, text());
+    setColour(juce::ComboBox::outlineColourId, gold());
+    setColour(juce::ComboBox::arrowColourId, gold());
+    setColour(juce::PopupMenu::backgroundColourId, menu());
+    setColour(juce::PopupMenu::textColourId, text());
+    setColour(juce::PopupMenu::highlightedBackgroundColourId, lampFill());
+    setColour(juce::PopupMenu::highlightedTextColourId, text());
+    setColour(juce::PopupMenu::headerTextColourId, goldText()); // v0.9: the STARTER / USER headings in the preset list
+    setColour(juce::AlertWindow::backgroundColourId, menu());
+    setColour(juce::AlertWindow::textColourId, text());
+    setColour(juce::AlertWindow::outlineColourId, gold());
 }
 
-juce::Font IpmohcLookAndFeel::getTextButtonFont(juce::TextButton&, int h) { return makeFont(juce::jmax(9.0f, h * 0.42f), true); }
-juce::Font IpmohcLookAndFeel::getComboBoxFont(juce::ComboBox& c) { return makeFont(juce::jmax(9.0f, c.getHeight() * 0.46f)); }
+juce::Font IpmohcLookAndFeel::getTextButtonFont(juce::TextButton& b, int)
+{
+    return fitted(b.getButtonText(), buttonTextRoom(b), 10.5f * scale, 1.0f * scale);
+}
 
-// v0.15: same drawing as JUCE's LookAndFeel_V4, but the arrow area is min(30, box height) px instead of a fixed 30 px.
-// At 30 px high (the default size) this is identical to before; in smaller boxes the text gets the room back.
+// the width a button has for its words (a switch gives some of it to its lamp)
+float IpmohcLookAndFeel::buttonTextRoom(const juce::Button& b) const
+{
+    const bool lamped = (bool) b.getProperties().getWithDefault("lamp", false);
+    const int seg = b.getProperties().getWithDefault("seg", 0);
+    const float pad = seg != 0 ? 6.0f : 8.0f;
+    const bool showsLamp = seg != 0 ? b.getToggleState() : lamped;
+    return (float) b.getWidth() - (pad + (showsLamp ? 11.0f : 0.0f)) * scale;
+}
+
+juce::Font IpmohcLookAndFeel::getComboBoxFont(juce::ComboBox& c)
+{
+    return fitted(c.getText(), (float) c.getWidth() - 30.0f * scale, 11.0f * scale, 0.4f * scale);
+}
+
 void IpmohcLookAndFeel::drawComboBox(juce::Graphics& g, int width, int height, bool, int, int, int, int, juce::ComboBox& box)
 {
-    const float corner = 3.0f;
-    const juce::Rectangle<float> boxBounds(0.0f, 0.0f, (float) width, (float) height);
-    g.setColour(box.findColour(juce::ComboBox::backgroundColourId));
-    g.fillRoundedRectangle(boxBounds, corner);
-    g.setColour(box.findColour(juce::ComboBox::outlineColourId));
-    g.drawRoundedRectangle(boxBounds.reduced(0.5f), corner, 1.0f);
-
-    const float a = (float) juce::jmin(30, height);
-    const float k = a / 30.0f;
-    const juce::Rectangle<float> arrowZone((float) width - a, 0.0f, 20.0f * k, (float) height);
-    juce::Path path;
-    path.startNewSubPath(arrowZone.getX() + 3.0f * k, arrowZone.getCentreY() - 2.0f * k);
-    path.lineTo(arrowZone.getCentreX(), arrowZone.getCentreY() + 3.0f * k);
-    path.lineTo(arrowZone.getRight() - 3.0f * k, arrowZone.getCentreY() - 2.0f * k);
-    g.setColour(box.findColour(juce::ComboBox::arrowColourId).withAlpha(box.isEnabled() ? 0.9f : 0.2f));
-    g.strokePath(path, juce::PathStrokeType(juce::jmax(1.4f, 2.0f * k)));
+    const auto r = juce::Rectangle<float>(0.0f, 0.0f, (float) width, (float) height).reduced(0.7f);
+    const float a = box.isEnabled() ? 1.0f : dimAlpha;
+    g.setColour(gold().withAlpha(a));
+    g.drawRoundedRectangle(r, r.getHeight() * 0.5f, 0.8f * juce::jmax(1.0f, scale));
+    juce::Path chevron;
+    const float cx = (float) width - 12.0f * scale, cy = (float) height * 0.5f;
+    chevron.startNewSubPath(cx - 4.0f * scale, cy - 2.0f * scale);
+    chevron.lineTo(cx, cy + 2.5f * scale);
+    chevron.lineTo(cx + 4.0f * scale, cy - 2.0f * scale);
+    g.strokePath(chevron, juce::PathStrokeType(juce::jmax(0.9f, 1.0f * scale)));
 }
 
 void IpmohcLookAndFeel::positionComboBoxText(juce::ComboBox& box, juce::Label& label)
 {
-    label.setBounds(1, 1, box.getWidth() - juce::jmin(30, box.getHeight()), box.getHeight() - 2);
-    label.setBorderSize(juce::BorderSize<int>(1, 5, 1, 0)); // JUCE's default is 5 px on both sides; the right one only wasted room next to the arrow
+    const int left = juce::roundToInt(10.0f * scale), right = juce::roundToInt(20.0f * scale);
+    label.setBorderSize(juce::BorderSize<int>(0));
+    label.setBounds(left, 0, box.getWidth() - left - right, box.getHeight());
     label.setFont(getComboBoxFont(box));
 }
 
-juce::Font IpmohcLookAndFeel::getLabelFont(juce::Label& l)
+void IpmohcLookAndFeel::drawComboBoxTextWhenNothingSelected(juce::Graphics& g, juce::ComboBox& box, juce::Label& label)
 {
-    return makeFont(l.getProperties().getWithDefault("fontHeight", 12.0f), (bool) l.getProperties().getWithDefault("bold", false)); // v0.27: the knob names are bold
+    g.setColour(muted());
+    g.setFont(fitted(box.getTextWhenNothingSelected(), (float) label.getWidth(), 11.0f * scale, 0.4f * scale));
+    g.drawText(box.getTextWhenNothingSelected(), label.getBounds(), juce::Justification::centredLeft); // (JUCE's own draws at the box's edge)
 }
 
+// Three kinds of label: a list's chosen text, a knob's value box, and everything else (names and captions), which
+// carry their size and letter spacing as properties and shrink a little when the words would not fit.
+juce::Font IpmohcLookAndFeel::getLabelFont(juce::Label& l)
+{
+    const float room = (float) l.getBorderSize().subtractedFrom(l.getLocalBounds()).getWidth();
+    if (dynamic_cast<juce::ComboBox*>(l.getParentComponent()) != nullptr)
+        return fitted(l.getText(), room, 11.0f * scale, 0.4f * scale);
+    const float size = l.getProperties().getWithDefault("fontHeight", 12.0f);
+    const float spacing = (float) l.getProperties().getWithDefault("spacing", 0.0f) * scale;
+    const bool medium = l.getProperties().getWithDefault("bold", false);
+    if (dynamic_cast<juce::Slider*>(l.getParentComponent()) != nullptr) return font(size, spacing, medium);
+    // (a loaded wavetable's file name is cut short rather than shrunk until it cannot be read)
+    return fitted(l.getText(), room, size, spacing, medium, l.getText().startsWith("USER: ") ? 0.9f : 0.72f);
+}
+
+// Action buttons are gold pills. Switches carry a lamp (blue when on; red for REC). The LANE and view choices are
+// joined into one pill each, the chosen one marked by its lamp.
+void IpmohcLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down)
+{
+    const bool lamped = (bool) b.getProperties().getWithDefault("lamp", false);
+    const bool red = (bool) b.getProperties().getWithDefault("red", false);
+    const int seg = b.getProperties().getWithDefault("seg", 0); // 1 first, 2 middle, 3 last of a joined pill
+    const bool lit = lamped && seg == 0 && b.getToggleState();
+    const float a = b.isEnabled() ? 1.0f : dimAlpha;
+    auto r = b.getLocalBounds().toFloat().reduced(0.7f);
+    const float radius = r.getHeight() * 0.5f, line = juce::jmax(1.0f, scale);
+    if (seg == 1) r = r.withRight(r.getRight() + r.getHeight());       // the open sides run out of the button and are clipped
+    if (seg == 2) r = r.withLeft(r.getX() - r.getHeight()).withRight(r.getRight() + r.getHeight());
+    if (seg == 3) r = r.withLeft(r.getX() - r.getHeight());
+
+    if (lit) { g.setColour((red ? recFill() : lampFill()).withMultipliedAlpha(a)); g.fillRoundedRectangle(r, radius); }
+    else if (b.isEnabled() && (over || down)) { g.setColour(gold().withAlpha(down ? 0.22f : 0.10f)); g.fillRoundedRectangle(r, radius); }
+    g.setColour((lit ? (red ? rec() : lamp()) : gold()).withMultipliedAlpha(a));
+    g.drawRoundedRectangle(r, radius, (lit ? 1.2f : 0.8f) * line);
+    if (seg == 2 || seg == 3) g.fillRect(0.0f, 1.0f, 0.8f * line, (float) b.getHeight() - 2.0f);
+}
+
+void IpmohcLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& b, bool, bool)
+{
+    const bool lamped = (bool) b.getProperties().getWithDefault("lamp", false);
+    const bool red = (bool) b.getProperties().getWithDefault("red", false);
+    const int seg = b.getProperties().getWithDefault("seg", 0);
+    const bool on = b.getToggleState();
+    const float a = b.isEnabled() ? 1.0f : dimAlpha;
+    const auto f = getTextButtonFont(b, b.getHeight());
+    const float w = widthOf(b.getButtonText(), f);
+    const bool showsLamp = seg != 0 ? on : lamped;
+    const float lampW = showsLamp ? 11.0f * scale : 0.0f;
+    const float x = ((float) b.getWidth() - w - lampW) * 0.5f, cy = (float) b.getHeight() * 0.5f;
+    if (showsLamp) drawLamp(g, x + 3.0f * scale, cy, on, 2.6f * scale, (red ? rec() : lamp()).withMultipliedAlpha(a));
+    textAt(g, b.getButtonText(), f, x + lampW, cy + 3.8f * scale,
+           (seg != 0 && !on ? muted() : text()).withMultipliedAlpha(a), juce::Justification::centredLeft);
+}
+
+// A black skirt with a cream cap and a dark pointer inside a thin gold range arc; a gold tick at 12 o'clock on the
+// knobs that work both ways from the middle.
 void IpmohcLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int w, int h, float pos,
                                          float startAngle, float endAngle, juce::Slider& s)
 {
     // v0.25: when the cell is taller than the dial is wide, the dial sits directly under its value (top of the cell) instead of floating in the middle
     const auto bounds = juce::Rectangle<int>(x, y, w, juce::jmin(h, w)).toFloat().reduced(4.0f);
-    const float dia = juce::jmin(bounds.getWidth(), bounds.getHeight());
+    const float radius = juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f;
     const auto c = bounds.getCentre();
-    const float radius = dia * 0.5f;
-    const float track = juce::jmax(2.5f, radius * 0.11f);
-    const float arcR = radius - track * 0.5f;
-    const float angle = startAngle + pos * (endAngle - startAngle);
+    const float u = radius / 27.0f, k = radius / 31.0f;
     const bool bipolar = (bool) s.getProperties().getWithDefault("bipolar", false);
-    const bool enabled = s.isEnabled();
-    const auto accent = enabled ? kAccent : kDim;
+    const float a = s.isEnabled() ? 1.0f : dimAlpha;
 
-    // knob body
-    const float bodyR = radius - track * 1.9f;
-    g.setColour(juce::Colour(0xff2d2f35));
-    g.fillEllipse(c.x - bodyR, c.y - bodyR, bodyR * 2.0f, bodyR * 2.0f);
-    g.setColour(juce::Colour(0xff0f1012));
-    g.drawEllipse(c.x - bodyR, c.y - bodyR, bodyR * 2.0f, bodyR * 2.0f, 1.2f);
+    juce::Path range;
+    range.addCentredArc(c.x, c.y, radius, radius, 0.0f, startAngle, endAngle, true);
+    g.setColour(gold().withAlpha(a));
+    g.strokePath(range, juce::PathStrokeType(juce::jmax(0.8f, 0.9f * u)));
+    for (float end : {startAngle, endAngle})
+        g.fillEllipse(c.x + radius * std::sin(end) - 1.6f * u, c.y - radius * std::cos(end) - 1.6f * u, 3.2f * u, 3.2f * u);
+    if (bipolar) g.fillRect(c.x - 0.8f * u, c.y - radius - 2.5f * u, 1.6f * u, 5.0f * u);
 
-    // track
-    juce::Path trackPath;
-    trackPath.addCentredArc(c.x, c.y, arcR, arcR, 0.0f, startAngle, endAngle, true);
-    g.setColour(kTrack);
-    g.strokePath(trackPath, juce::PathStrokeType(track, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
-    // value arc (from the left end, or from centre for bipolar controls)
-    const float from = bipolar ? (startAngle + 0.5f * (endAngle - startAngle)) : startAngle;
-    if (std::abs(angle - from) > 0.002f)
+    auto disc = [&](float rad, juce::Colour fill, juce::Colour line, float lw)
     {
-        juce::Path v;
-        v.addCentredArc(c.x, c.y, arcR, arcR, 0.0f, juce::jmin(from, angle), juce::jmax(from, angle), true);
-        g.setColour(accent);
-        g.strokePath(v, juce::PathStrokeType(track, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    }
+        g.setColour(fill.withAlpha(a));
+        g.fillEllipse(c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f);
+        g.setColour(line.withAlpha(a));
+        g.drawEllipse(c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f, lw);
+    };
+    disc(24.0f * k, skirt(), skirtLine(), 1.2f * k);
+    disc(18.0f * k, cap(), capLine(), 0.8f);
 
-    // pointer
+    const float angle = startAngle + pos * (endAngle - startAngle);
+    const float sx = std::sin(angle), sy = -std::cos(angle);
     juce::Path p;
-    const float pl = bodyR * 0.72f;
-    p.addRoundedRectangle(-1.4f, -bodyR + 3.0f, 2.8f, pl * 0.62f, 1.2f);
-    g.setColour(enabled ? kText : kDim);
-    g.fillPath(p, juce::AffineTransform::rotation(angle).translated(c.x, c.y));
+    p.startNewSubPath(c.x + 6.0f * k * sx, c.y + 6.0f * k * sy);
+    p.lineTo(c.x + 16.0f * k * sx, c.y + 16.0f * k * sy);
+    g.setColour(pointer().withAlpha(a));
+    g.strokePath(p, juce::PathStrokeType(2.4f * k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
 
@@ -174,6 +223,7 @@ StepGrid::StepGrid(StepSequencer& s) : seq_(s)
     {
         b->setClickingTogglesState(true);
         b->setRadioGroupId(1003);
+        b->getProperties().set("lamp", true);
         addChildComponent(*b); // only shown in the ring view
     }
     page1Btn_.setToggleState(true, juce::dontSendNotification);
@@ -369,10 +419,12 @@ void StepGrid::paint(juce::Graphics& g)
     if (view_ != View::Grid) paintRing(g); else paintGrid(g);
 }
 
+// Gold fill = the step's value, blue = the step playing now, dash = rest, dotted outline = no step there.
 void StepGrid::paintGrid(juce::Graphics& g)
 {
-    const float scale = getWidth() / 700.0f;
+    const float scale = getWidth() / 612.0f;
     const bool barLane = lane_ != Lane::Pitch;
+    const float line = juce::jmax(1.0f, scale), corner = 6.0f * scale;
     for (int i = 0; i < StepSequencer::kMaxSteps; ++i)
     {
         const auto r = cellBounds(i);
@@ -380,8 +432,12 @@ void StepGrid::paintGrid(juce::Graphics& g)
         const bool isPlaying = i == playing_ && inUse;
         if (!inUse)
         {
-            g.setColour(kEdge.withAlpha(0.6f));
-            g.drawRoundedRectangle(r.reduced(0.5f), 5.0f, 1.0f);
+            juce::Path p, dotted;
+            p.addRoundedRectangle(r.reduced(0.5f), corner);
+            const float dashes[] = {2.0f * scale, 3.0f * scale};
+            juce::PathStrokeType(0.8f * line).createDashedStroke(dotted, p, dashes, 2);
+            g.setColour(faint().withAlpha(0.75f));
+            g.fillPath(dotted);
         }
         else
         {
@@ -390,60 +446,72 @@ void StepGrid::paintGrid(juce::Graphics& g)
 
             // what this lane shows for the step: a bar (fill 0..1), a text, and whether the value is a non-default one
             float fill = 0.0f; bool bright = true, dimBar = false;
-            const juce::String text = describe(st, fill, bright, dimBar);
+            const juce::String words = describe(st, fill, bright, dimBar);
 
             // in the PITCH lane the playing step is filled solid; in the other lanes the fill is the value bar
-            const bool solid = isPlaying && !barLane;
-            g.setColour(solid ? kAccent : (rest ? juce::Colour(0xff1b1c20) : juce::Colour(0xff2d2f35)));
-            g.fillRoundedRectangle(r, 5.0f);
+            g.setColour(isPlaying && !barLane ? lampFill() : (rest ? panel() : cell()));
+            g.fillRoundedRectangle(r, corner);
             if (barLane && !rest && fill > 0.0f)
             {
-                juce::Path clip; clip.addRoundedRectangle(r, 5.0f);
+                juce::Path clip; clip.addRoundedRectangle(r, corner);
                 g.saveState();
                 g.reduceClipRegion(clip);
                 const float h = r.getHeight() * fill;
-                g.setColour(kAccent.withAlpha(isPlaying ? 0.85f : (dimBar ? 0.22f : 0.42f)));
+                g.setColour((isPlaying ? lamp() : gold()).withAlpha(isPlaying ? 0.55f : (dimBar ? 0.22f : 0.45f)));
                 g.fillRect(r.getX(), r.getBottom() - h, r.getWidth(), h);
+                g.setColour((isPlaying ? lamp() : goldText()).withAlpha(dimBar && !isPlaying ? 0.45f : 1.0f));
+                g.fillRect(r.getX(), r.getBottom() - h, r.getWidth(), 1.6f * line);
                 g.restoreState();
             }
-            g.setColour(isPlaying ? kAccent : kEdge);
-            g.drawRoundedRectangle(r.reduced(0.5f), 5.0f, isPlaying && barLane ? 2.0f : 1.0f);
-            g.setColour(solid ? kBg : (rest ? kDim : (bright ? kText : kDim)));
-            g.setFont(makeFont(juce::jmax(9.0f, 12.5f * scale), true));
-            g.drawText(rest ? juce::String("-") : text, r, juce::Justification::centred);
+            if (isPlaying)
+            {
+                g.setColour(lamp().withAlpha(0.25f));
+                g.drawRoundedRectangle(r, corner, 5.0f * scale);
+                g.setColour(lamp());
+                g.drawRoundedRectangle(r, corner, 2.0f * line);
+            }
+            else
+            {
+                g.setColour(gold().withAlpha(rest ? 0.35f : 0.9f));
+                g.drawRoundedRectangle(r.reduced(0.5f), corner, 0.8f * line);
+            }
+            g.setColour(rest || !bright ? muted() : text());
+            g.setFont(font(juce::jmax(9.0f, 12.0f * scale), 0.0f, true));
+            g.drawText(rest ? juce::String("-") : words, r, juce::Justification::centred);
         }
-        g.setColour(isPlaying && lane_ == Lane::Pitch ? kBg : kDim.withAlpha(0.8f));
-        g.setFont(makeFont(juce::jmax(7.0f, 8.5f * scale)));
-        g.drawText(juce::String(i + 1), r.reduced(4.0f, 2.0f), juce::Justification::topLeft);
+        g.setColour((isPlaying ? text() : muted()).withAlpha(inUse ? 1.0f : 0.6f));
+        g.setFont(font(juce::jmax(7.0f, 8.5f * scale)));
+        g.drawText(juce::String(i + 1), r.reduced(4.0f * scale, 2.0f * scale), juce::Justification::topLeft);
     }
 }
 
-// ---- ring views (v0.7). Same look as the grid: the lane value is the fill level of the button, the playing step has the amber
-// outline and a brighter fill (plus a soft glow); steps beyond the LOOP length are dimmed; the exact value is in the middle. ----
+// ---- ring views (v0.7). Same colours as the grid: the lane value is the gold fill level of the button, the playing step is blue
+// with a soft glow; steps beyond the LOOP length are faded; the exact value is in the middle. ----
 void StepGrid::paintRing(juce::Graphics& g)
 {
     const bool barLane = lane_ != Lane::Pitch;
     const int effLoop = loopLen_ <= 0 ? len_ : juce::jmin(loopLen_, len_);
     const int rings = numRings();
     const int pointed = dragIdx_ >= 0 ? dragIdx_ : hover_;
+    const float line = juce::jmax(1.0f, getWidth() / 612.0f);
 
     for (int ring = 0; ring < rings; ++ring) // the tracks
     {
         const auto geo = ringGeometry(ring);
-        g.setColour(kEdge.withAlpha(0.7f));
-        g.drawEllipse(geo.centre.x - geo.trackR, geo.centre.y - geo.trackR, geo.trackR * 2.0f, geo.trackR * 2.0f, 1.2f);
+        g.setColour(gold().withAlpha(0.4f));
+        g.drawEllipse(geo.centre.x - geo.trackR, geo.centre.y - geo.trackR, geo.trackR * 2.0f, geo.trackR * 2.0f, 0.9f * line);
     }
 
-    if (view_ == View::TwoRings) // faint arrows where the path hops between the rings: step 9 -> 10 and step 25 -> 26
+    if (view_ == View::TwoRings) // arrows where the path hops between the rings: step 9 -> 10 and step 25 -> 26
     {
         for (int from : {8, 24})
         {
             int r0 = 0, s0 = 0, r1 = 0, s1 = 0;
             stepToSlot(from, r0, s0); stepToSlot(from + 1, r1, s1);
             const float rb = ringGeometry(0).buttonR;
-            const juce::Line<float> line(ringSlotCentre(r0, s0), ringSlotCentre(r1, s1));
-            g.setColour(kDim.withAlpha(0.55f));
-            g.drawArrow(line.withShortenedStart(rb + 3.0f).withShortenedEnd(rb + 3.0f), 1.2f, 7.0f, 6.0f);
+            const juce::Line<float> hop(ringSlotCentre(r0, s0), ringSlotCentre(r1, s1));
+            g.setColour(gold());
+            g.drawArrow(hop.withShortenedStart(rb + 3.0f).withShortenedEnd(rb + 3.0f), 1.0f * line, 7.0f * line, 6.0f * line);
         }
     }
 
@@ -452,8 +520,8 @@ void StepGrid::paintRing(juce::Graphics& g)
         if (playing_ >= 0 && playing_ < len_ && stepToSlot(playing_, r, sl))
         {
             const auto c = ringSlotCentre(r, sl);
-            const float gr = ringGeometry(r).buttonR * 2.0f;
-            g.setGradientFill(juce::ColourGradient(kAccent.withAlpha(0.35f), c, kAccent.withAlpha(0.0f), c.translated(gr, 0.0f), true));
+            const float gr = ringGeometry(r).buttonR * 1.8f;
+            g.setGradientFill(juce::ColourGradient(lamp().withAlpha(0.45f), c, lamp().withAlpha(0.0f), c.translated(gr, 0.0f), true));
             g.fillEllipse(c.x - gr, c.y - gr, gr * 2.0f, gr * 2.0f);
         }
     }
@@ -473,8 +541,12 @@ void StepGrid::paintRing(juce::Graphics& g)
             bool rest = true;
             if (!inUse)
             {
-                g.setColour(kEdge.withAlpha(0.6f));
-                g.drawEllipse(box.reduced(0.5f), 1.0f);
+                juce::Path p, dotted;
+                p.addEllipse(box.reduced(0.5f));
+                const float dashes[] = {2.0f * line, 3.0f * line};
+                juce::PathStrokeType(0.8f * line).createDashedStroke(dotted, p, dashes, 2);
+                g.setColour(faint().withAlpha(0.8f));
+                g.fillPath(dotted);
             }
             else
             {
@@ -483,8 +555,7 @@ void StepGrid::paintRing(juce::Graphics& g)
                 float fill = 0.0f; bool bright = true, dimBar = false;
                 describe(st, fill, bright, dimBar);
 
-                const bool solid = isPlaying && !barLane;
-                g.setColour(solid ? kAccent : (rest ? juce::Colour(0xff1b1c20) : juce::Colour(0xff2d2f35)));
+                g.setColour(isPlaying && !barLane ? lampFill() : (rest ? panel() : cell()));
                 g.fillEllipse(box);
                 if (barLane && !rest && fill > 0.0f)
                 {
@@ -492,21 +563,20 @@ void StepGrid::paintRing(juce::Graphics& g)
                     g.saveState();
                     g.reduceClipRegion(clip);
                     const float h = box.getHeight() * fill;
-                    g.setColour(kAccent.withAlpha(isPlaying ? 0.85f : (dimBar ? 0.22f : 0.42f)));
+                    g.setColour((isPlaying ? lamp() : gold()).withAlpha(isPlaying ? 0.6f : (dimBar ? 0.25f : 0.5f)));
                     g.fillRect(box.getX(), box.getBottom() - h, box.getWidth(), h);
                     g.restoreState();
                 }
-                g.setColour(isPlaying ? kAccent : kEdge);
-                g.drawEllipse(box.reduced(0.5f), isPlaying && barLane ? 2.0f : 1.0f);
+                g.setColour(isPlaying ? lamp() : gold().withAlpha(rest ? 0.35f : 0.9f));
+                g.drawEllipse(box.reduced(0.5f), (isPlaying ? 2.0f : 0.8f) * line);
             }
             if (i == pointed) // the step the readout describes
             {
-                g.setColour(kText.withAlpha(0.95f));
-                g.drawEllipse(box.reduced(0.8f), 1.6f);
+                g.setColour(text());
+                g.drawEllipse(box.reduced(2.0f * line), 1.6f * line);
             }
-            // same rule as the grid: dark text only on the solid amber button (PITCH lane, playing step), otherwise light, or dim for rests / empty slots
-            g.setColour(isPlaying && !barLane ? kBg : (!inUse || rest ? kDim : kText.withAlpha(0.9f)));
-            g.setFont(makeFont(juce::jmax(7.0f, r * 0.82f), true));
+            g.setColour(!inUse || rest ? muted() : text());
+            g.setFont(font(juce::jmax(7.0f, r * 0.8f), 0.0f, true));
             g.drawText(juce::String(i + 1), box, juce::Justification::centred);
             if (outsideLoop) g.endTransparencyLayer();
         }
@@ -533,39 +603,37 @@ void StepGrid::paintRingReadout(juce::Graphics& g, int ring)
     else
         shown = pointed >= 0 ? pointed : (playing_ >= 0 && playing_ < len_ ? playing_ : -1); // the single ring also describes a playing step on the other page
 
-    auto line = [&](const juce::String& text, float cy, float height, juce::Colour col)
+    auto row = [&](const juce::String& words, float cy, float height, juce::Colour col)
     {
-        juce::Font f = makeFont(height, true);
-        juce::GlyphArrangement ga;
-        ga.addLineOfText(f, text, 0.0f, 0.0f);
-        const float w = ga.getBoundingBox(0, -1, true).getWidth(), maxW = R * 1.25f;
-        if (w > maxW) f = makeFont(height * maxW / w, true); // long texts shrink to fit inside the ring
+        juce::Font f = font(height, 0.0f, true);
+        const float w = widthOf(words, f), maxW = R * 1.25f;
+        if (w > maxW) f = font(height * maxW / w, 0.0f, true); // long texts shrink to fit inside the ring
         g.setColour(col);
         g.setFont(f);
-        g.drawText(text, juce::Rectangle<float>(c.x - R * 0.7f, cy - height, R * 1.4f, height * 2.0f), juce::Justification::centred);
+        g.drawText(words, juce::Rectangle<float>(c.x - R * 0.7f, cy - height, R * 1.4f, height * 2.0f), juce::Justification::centred);
     };
 
-    if (shown < 0) { line(laneName(lane_), c.y, R * 0.16f, kAccent); return; } // nothing to describe: just the lane name
+    if (shown < 0) { row(laneName(lane_), c.y, R * 0.15f, goldText()); return; } // nothing to describe: just the lane name
 
-    line("STEP " + juce::String(shown + 1), c.y - R * 0.30f, R * 0.125f, kDim);
-    line(laneName(lane_), c.y - R * 0.13f, R * 0.125f, kAccent);
-    if (shown >= len_) { line("EMPTY", c.y + R * 0.17f, R * 0.22f, kDim); return; }
+    row("STEP " + juce::String(shown + 1), c.y - R * 0.30f, R * 0.12f, muted());
+    row(laneName(lane_), c.y - R * 0.13f, R * 0.12f, goldText());
+    if (shown >= len_) { row("EMPTY", c.y + R * 0.17f, R * 0.21f, muted()); return; }
     const SeqStep& st = steps_[shown];
-    if (st.rest) { line("REST", c.y + R * 0.17f, R * 0.26f, kDim); return; }
+    if (st.rest) { row("REST", c.y + R * 0.17f, R * 0.24f, muted()); return; }
     float fill = 0.0f; bool bright = true, dimBar = false;
-    line(describe(st, fill, bright, dimBar), c.y + R * 0.17f, R * 0.30f, bright ? kText : kDim);
-    if (lane_ == Lane::Gate && st.gate == 0) line("FOLLOWS KNOB", c.y + R * 0.42f, R * 0.10f, kDim);
+    row(describe(st, fill, bright, dimBar), c.y + R * 0.17f, R * 0.28f, bright ? text() : muted());
+    if (lane_ == Lane::Gate && st.gate == 0) row("FOLLOWS KNOB", c.y + R * 0.42f, R * 0.095f, muted());
 }
 
 void StepGrid::paintOverChildren(juce::Graphics& g)
 {
-    // ring view: a small amber dot on the page button of the other page when the playing step is over there
+    // ring view: a blue dot on the page button of the other page when the playing step is over there
     if (view_ != View::Ring || playing_ < 0 || playing_ >= len_) return;
     const int playPage = playing_ / kRingSlots;
     if (playPage == page_) return;
     const auto& b = playPage == 0 ? page1Btn_ : page2Btn_;
-    g.setColour(kAccent);
-    g.fillEllipse((float) b.getRight() - 11.0f, (float) b.getY() + 4.0f, 7.0f, 7.0f);
+    const float d = 7.0f * getWidth() / 612.0f;
+    drawLamp(g, (float) b.getRight() - d, (float) b.getY() + d * 0.8f, true, d * 0.5f);
 }
 
 void StepGrid::mouseDown(const juce::MouseEvent& e)
@@ -736,9 +804,11 @@ WT8Editor::Knob& WT8Editor::addKnob(const juce::String& id, const juce::String& 
     auto& n = k->name;
     n.setText(label, juce::dontSendNotification);
     n.setJustificationType(juce::Justification::centred);
-    n.setColour(juce::Label::textColourId, kLabel);
-    n.getProperties().set("fontHeight", 11.0f);
+    n.setColour(juce::Label::textColourId, text());
+    n.getProperties().set("fontHeight", 10.0f);
+    n.getProperties().set("spacing", 0.5f);
     n.getProperties().set("bold", true); // v0.27
+    n.setBorderSize(juce::BorderSize<int>(0));
     n.setLookAndFeel(&laf_);
     n.setInterceptsMouseClicks(false, false);
 
@@ -752,8 +822,11 @@ WT8Editor::Knob& WT8Editor::addKnob(const juce::String& id, const juce::String& 
 WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), proc_(p), grid_(p.sequencer())
 {
     setLookAndFeel(&laf_);
+    setOpaque(true);
+    addAndMakeVisible(backdrop_); // first child: everything else is drawn over the fixed artwork
     auto& table   = addKnob("table",  "WAVETABLE", Kind::Int);
     tableKnob_ = &table; // (before the first resized(), which places the LOAD / RESET buttons under it)
+    table.name.setMinimumHorizontalScale(1.0f); // a long file name is cut short, not squashed
     auto& frame   = addKnob("cycle",  "FRAME",     Kind::Int);
     auto& octave  = addKnob("octave", "OCTAVE",    Kind::Octave, true);
     auto& pitch   = addKnob("pitch",  "PITCH",     Kind::Pitch,  true);
@@ -805,7 +878,6 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
 
     for (auto* b : {&recBtn_, &restBtn_, &delBtn_, &clearBtn_, &playBtn_, &muteBtn_}) addAndMakeVisible(*b);
     recBtn_.setClickingTogglesState(true);
-    recBtn_.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffd9534f));
     recBtn_.onClick = [this] { proc_.setSeqRecording(recBtn_.getToggleState()); };
     restBtn_.onClick = [this] { proc_.sequencer().addRest(); grid_.refresh(); };
     delBtn_.onClick = [this] { proc_.sequencer().deleteLast(); grid_.refresh(); };
@@ -863,6 +935,15 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
     divAtt_ = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(proc_.apvts, "seq_div", divBox_);
     dirAtt_ = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(proc_.apvts, "seq_dir", dirBox_);
 
+    // switches carry a lamp; the LANE and view choices are joined into one pill each
+    for (juce::Button* b : std::initializer_list<juce::Button*>{&recBtn_, &playBtn_, &muteBtn_, &loopEndBtn_, &pendBtn_, &chanceBtn_, &xposeBtn_, &chainBtn_})
+        b->getProperties().set("lamp", true);
+    recBtn_.getProperties().set("red", true);
+    for (juce::Button* b : std::initializer_list<juce::Button*>{&pitchLaneBtn_, &gridViewBtn_}) b->getProperties().set("seg", 1);
+    for (juce::Button* b : std::initializer_list<juce::Button*>{&probLaneBtn_, &ratchLaneBtn_, &gateLaneBtn_, &accentLaneBtn_, &octLaneBtn_, &ringViewBtn_})
+        b->getProperties().set("seg", 2);
+    for (juce::Button* b : std::initializer_list<juce::Button*>{&condLaneBtn_, &twoRingsViewBtn_}) b->getProperties().set("seg", 3);
+
     // lane switch (which per-step value the grid shows and edits) - editor state only, not saved
     auto addLane = [this](juce::TextButton& btn, StepGrid::Lane lane) {
         btn.setClickingTogglesState(true);
@@ -908,14 +989,15 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
     xposeResetBtn_.onClick = [this] { proc_.setSeqTranspose(0); };
     addAndMakeVisible(xposeReadout_);
     xposeReadout_.setJustificationType(juce::Justification::centred);
-    xposeReadout_.getProperties().set("fontHeight", 13.0f);
+    xposeReadout_.getProperties().set("fontHeight", 12.0f);
+    xposeReadout_.setBorderSize(juce::BorderSize<int>(0));
     xposeReadout_.setInterceptsMouseClicks(false, false);
 
     for (auto* l : {&syncLabel_, &divLabel_, &laneLabel_, &dirLabel_, &scaleLabel_, &rootLabel_, &octLabel_, &rowEditLabel_, &rowPlayLabel_})
     {
         l->setJustificationType(juce::Justification::centredRight);
-        l->setColour(juce::Label::textColourId, kDim);
-        l->getProperties().set("fontHeight", 11.0f);
+        l->setColour(juce::Label::textColourId, muted());
+        l->setBorderSize(juce::BorderSize<int>(0));
         l->setInterceptsMouseClicks(false, false);
         addAndMakeVisible(*l);
     }
@@ -934,8 +1016,7 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
     addAndMakeVisible(patLabel_);
     patLabel_.setText("PATTERN", juce::dontSendNotification);
     patLabel_.setJustificationType(juce::Justification::centredRight);
-    patLabel_.setColour(juce::Label::textColourId, kDim);
-    patLabel_.getProperties().set("fontHeight", 11.0f);
+    patLabel_.setBorderSize(juce::BorderSize<int>(0));
     patLabel_.setInterceptsMouseClicks(false, false);
     for (int i = 0; i < WT8AudioProcessor::kPatternSlots; ++i)
     {
@@ -958,11 +1039,19 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
     // v0.16 slot chaining: CHAIN on / off, the pass count of the playing slot, and the order the chain follows (display only)
     for (auto* l : {&rowChainLabel_, &repeatLabel_, &chainOrderLabel_})
     {
-        l->setColour(juce::Label::textColourId, kDim);
-        l->getProperties().set("fontHeight", 11.0f);
+        l->setColour(juce::Label::textColourId, muted());
+        l->setBorderSize(juce::BorderSize<int>(0));
         l->setInterceptsMouseClicks(false, false);
         addAndMakeVisible(*l);
     }
+    // row captions in gold, the small captions beside a list in the muted colour
+    for (auto* l : {&rowEditLabel_, &rowPlayLabel_, &dirLabel_, &scaleLabel_, &laneLabel_, &patLabel_, &rowChainLabel_})
+    {
+        l->setColour(juce::Label::textColourId, goldText());
+        l->getProperties().set("spacing", 1.4f);
+    }
+    for (auto* l : {&syncLabel_, &divLabel_, &rootLabel_, &octLabel_, &repeatLabel_}) l->getProperties().set("spacing", 1.0f);
+    chainOrderLabel_.getProperties().set("spacing", 0.3f);
     rowChainLabel_.setJustificationType(juce::Justification::centredRight);
     repeatLabel_.setJustificationType(juce::Justification::centredRight);
     chainOrderLabel_.setJustificationType(juce::Justification::centredLeft);
@@ -1092,7 +1181,7 @@ void WT8Editor::timerCallback()
     const int xp = proc_.getSeqTranspose();
     const bool xposeOn = xposeBtn_.getToggleState();
     xposeReadout_.setText((xp > 0 ? "+" : "") + juce::String(xp) + " st", juce::dontSendNotification);
-    xposeReadout_.setColour(juce::Label::textColourId, xposeOn ? kAccent : kDim);
+    xposeReadout_.setColour(juce::Label::textColourId, xposeOn ? text() : muted());
 }
 
 // ---- v0.10 user wavetables -------------------------------------------------------------------------------------------
@@ -1106,7 +1195,7 @@ void WT8Editor::refreshTableControls()
     {
         shownTableLabel_ = label;
         tableKnob_->name.setText(label, juce::dontSendNotification);
-        tableKnob_->name.setColour(juce::Label::textColourId, user ? kAccent : kLabel);
+        tableKnob_->name.setColour(juce::Label::textColourId, user ? goldText() : text());
     }
     resetTableBtn_.setEnabled(user);
 
@@ -1127,10 +1216,10 @@ void TableView::paint(juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
     const float s = juce::jmax(0.5f, r.getWidth() / 150.0f);
-    g.setColour(kBg);
-    g.fillRoundedRectangle(r, 4.0f * s);
-    g.setColour(kEdge);
-    g.drawRoundedRectangle(r.reduced(0.5f), 4.0f * s, 1.0f);
+    g.setColour(panel());
+    g.fillRoundedRectangle(r, 5.0f * s);
+    g.setColour(gold().withAlpha(0.6f));
+    g.drawRoundedRectangle(r.reduced(0.5f), 5.0f * s, 0.8f);
     constexpr int kFr = wtimport::kFrames, kLen = wtimport::kFrameSize;
     if (table_.size() < (size_t) wtimport::kTableFloats) return;
     const int cur = juce::jlimit(0, kFr - 1, frame_);
@@ -1154,12 +1243,12 @@ void TableView::paint(juce::Graphics& g)
     };
 
     // the frame at the FRAME knob
-    g.setColour(kEdge);
+    g.setColour(gold().withAlpha(0.35f));
     g.drawHorizontalLine((int) top.getCentreY(), top.getX(), top.getRight());
-    g.setColour(kAccent);
+    g.setColour(lamp());
     g.strokePath(wavePath(cur, top, top.getHeight() * 0.46f, 512), juce::PathStrokeType(1.4f * s, juce::PathStrokeType::curved));
-    g.setColour(kDim);
-    g.setFont(makeFont(9.5f * s));
+    g.setColour(muted());
+    g.setFont(font(8.5f * s, 0.8f * s));
     g.drawText("FRAME " + juce::String(cur) + " / 32", top.toNearestInt().removeFromTop(int(12 * s)), juce::Justification::topLeft);
 
     // all 33 frames: frame 0 in front (bottom), frame 32 at the back (top), the current one lit
@@ -1174,13 +1263,13 @@ void TableView::paint(juce::Graphics& g)
         filled.lineTo(stack.getRight(), stack.getBottom());
         filled.lineTo(stack.getX(), stack.getBottom());
         filled.closeSubPath();
-        g.setColour(kBg);
+        g.setColour(panel());
         g.fillPath(filled);
-        g.setColour(f == cur ? kAccent : kDim.withAlpha(0.8f));
+        g.setColour(f == cur ? lamp() : text().withAlpha(0.32f));
         g.strokePath(p, juce::PathStrokeType((f == cur ? 1.4f : 0.8f) * s));
     }
     // the current frame once more, on top, so the frames in front never hide it
-    g.setColour(kAccent);
+    g.setColour(lamp());
     g.strokePath(wavePath(cur, box(cur), amp, 128), juce::PathStrokeType(1.4f * s));
 }
 
@@ -1222,19 +1311,33 @@ void WT8Editor::loadTableFromFile()
 }
 
 // ---- v0.9 pattern slots --------------------------------------------------------------------------------------------
+// Blue = the slot that is playing, cream dot = it holds a pattern, dashed blue outline = waiting for the end of the loop.
 void SlotButton::paintButton(juce::Graphics& g, bool over, bool down)
 {
-    juce::TextButton::paintButton(g, over, down);
-    if (queued) // v0.13: waiting for the end of the loop: an amber outline
+    const auto r = getLocalBounds().toFloat().reduced(0.7f);
+    const float s = (float) getHeight() / 28.0f, corner = 7.0f * s;
+    const bool on = getToggleState();
+    if (on) { g.setColour(lampFill()); g.fillRoundedRectangle(r, corner); }
+    else if (over || down) { g.setColour(gold().withAlpha(down ? 0.22f : 0.10f)); g.fillRoundedRectangle(r, corner); }
+    g.setColour(on ? lamp() : gold());
+    g.drawRoundedRectangle(r, corner, (on ? 1.3f : 0.8f) * juce::jmax(1.0f, s));
+    if (queued) // v0.13: waiting for the end of the loop
     {
-        g.setColour(kAccent);
-        g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(1.0f), 4.0f, 2.0f);
+        juce::Path p, dashed;
+        p.addRoundedRectangle(r.reduced(0.8f), corner);
+        const float dashes[] = {3.5f * s, 2.5f * s};
+        juce::PathStrokeType(1.8f * juce::jmax(1.0f, s)).createDashedStroke(dashed, p, dashes, 2);
+        g.setColour(lamp());
+        g.fillPath(dashed);
     }
+    g.setColour(PdStyle::text()); // (Button has its own "text")
+    g.setFont(font(10.5f * s));
+    g.drawText(getButtonText(), getLocalBounds().translated(0, juce::roundToInt(-2.0f * s)), juce::Justification::centred);
     if (filled) // a small dot under the number: this slot holds a pattern
     {
-        const float r = juce::jmax(1.5f, getHeight() * 0.075f);
-        g.setColour(getToggleState() ? kBg : kAccent);
-        g.fillEllipse(getWidth() * 0.5f - r, getHeight() - r * 3.0f, r * 2.0f, r * 2.0f);
+        const float d = 2.1f * s;
+        g.setColour(PdStyle::text()); // (Button has its own "text")
+        g.fillEllipse((float) getWidth() * 0.5f - d, (float) getHeight() - 7.5f * s, d * 2.0f, d * 2.0f);
     }
 }
 
@@ -1278,7 +1381,7 @@ void WT8Editor::refreshChainControls()
         if (proc_.patternSlotHasSteps(i)) order += (order.isEmpty() ? "" : "  >  ") + juce::String(i + 1) + " x" + juce::String(proc_.getSlotRepeats(i));
     if (order.isNotEmpty()) order += "  > ...";
     if (chainOrderLabel_.getText() != order) chainOrderLabel_.setText(order, juce::dontSendNotification);
-    const auto col = on ? kText : kDim;
+    const auto col = on ? text() : muted();
     if (chainOrderLabel_.findColour(juce::Label::textColourId) != col) chainOrderLabel_.setColour(juce::Label::textColourId, col);
 }
 
@@ -1384,14 +1487,14 @@ void WT8Editor::refreshPresetBox()
     const bool modified = wantId != 0 && proc_.isPresetModified();
     if (wantId == shownPresetId_ && modified == shownModified_ && presetBox_.getSelectedId() == wantId) return;
 
-    // "* name" in amber = the sound has been changed since this preset was loaded (the marker leads, so a long name cannot cut it off)
+    // "* name" in gold = the sound has been changed since this preset was loaded (the marker leads, so a long name cannot cut it off)
     if (shownPresetId_ > 0 && shownModified_) presetBox_.changeItemText(shownPresetId_, presetItemText(shownPresetId_));
     shownPresetId_ = wantId;
     shownModified_ = modified;
     if (wantId != 0) presetBox_.changeItemText(wantId, (modified ? "* " : "") + presetItemText(wantId));
     presetBox_.setSelectedId(wantId, juce::dontSendNotification); // (0 shows "PRESET"; the call also refreshes the shown text)
     boxSetId_ = wantId;
-    presetBox_.setColour(juce::ComboBox::textColourId, modified ? kAccent : kText);
+    presetBox_.setColour(juce::ComboBox::textColourId, modified ? goldText() : text());
 }
 
 void WT8Editor::stepPreset(int dir)
@@ -1462,56 +1565,111 @@ WT8Editor::~WT8Editor()
 void ChancePanel::paint(juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
-    g.setColour(juce::Colours::black.withAlpha(0.35f));
-    g.fillRoundedRectangle(r.translated(0.0f, 3.0f * scale), 10.0f * scale); // a soft shadow: this panel floats above the rows
-    g.setColour(kPanel.brighter(0.08f));
+    g.setColour(juce::Colours::black.withAlpha(0.55f));
+    g.fillRoundedRectangle(r.translated(0.0f, 4.0f * scale), 10.0f * scale); // a soft shadow: this panel floats above the rows
+    g.setColour(menu());
     g.fillRoundedRectangle(r, 10.0f * scale);
-    g.setColour(kAccent.withAlpha(0.6f));
-    g.drawRoundedRectangle(r.reduced(0.5f), 10.0f * scale, 1.0f);
-    g.setColour(kAccent);
-    g.setFont(makeFont(11.0f * scale, true));
-    g.drawText("CHANCE MIX", juce::Rectangle<int>(int(14 * scale), int(6 * scale), int(100 * scale), int(20 * scale)), juce::Justification::centredLeft);
-    g.setColour(kDim);
-    g.setFont(makeFont(10.5f * scale));
-    g.drawText("How likely each order is to come next (0 = never), and how many steps it plays before the next is picked",
-               juce::Rectangle<int>(int(100 * scale), int(6 * scale), getWidth() - int(180 * scale), int(20 * scale)), juce::Justification::centredLeft);
-    g.setColour(kEdge.brighter(0.25f));
+    g.setColour(gold());
+    g.drawRoundedRectangle(r.reduced(0.6f), 10.0f * scale, 1.1f * juce::jmax(1.0f, scale));
+    textAt(g, "CHANCE MIX", font(10.5f * scale, 1.8f * scale), 14.0f * scale, 19.0f * scale, goldText(), juce::Justification::centredLeft);
+    g.setColour(muted());
+    g.setFont(font(9.5f * scale));
+    g.drawFittedText("How likely each order is to come next (0 = never), and how many steps it plays before the next is picked",
+                     juce::Rectangle<int>(int(116 * scale), int(3 * scale), getWidth() - int(192 * scale), int(28 * scale)),
+                     juce::Justification::centredLeft, 2, 0.9f);
+    g.setColour(gold().withAlpha(0.5f));
     g.fillRect(dividerBounds);
 }
 
-void WT8Editor::paint(juce::Graphics& g)
+void WT8Editor::paint(juce::Graphics& g) { g.fillAll(panel()); }
+
+std::vector<juce::Rectangle<int>> WT8Editor::frameBounds() const
 {
-    g.fillAll(kBg);
+    std::vector<juce::Rectangle<int>> v;
+    if (!WT8_MIDI_FX)
+        for (auto* row : {&row1_, &row2_})
+            for (auto& grp : *row) v.push_back(grp.bounds);
+    for (auto& f : seqFrames_) v.push_back(f.bounds);
+    return v;
+}
 
+// Everything that never moves or changes: drawn once into the backdrop's image, so a moving step or knob costs little.
+void WT8Editor::paintBackdrop(juce::Graphics& g)
+{
+    g.fillAll(panel());
     const float scale = getWidth() / (float) kWindowW;
+    const float line = juce::jmax(1.0f, scale);
 
-    // header
-    g.setColour(kText);
-    g.setFont(makeFont(26.0f * scale, true));
-    g.drawText(WT8_MIDI_FX ? "dotriaconta-tone" : "IPMOK", juce::Rectangle<int>(int(20 * scale), 0, int(300 * scale), int(48 * scale)),
-               juce::Justification::centredLeft);
-    g.setColour(kDim);
-    g.setFont(makeFont(12.0f * scale));
-    g.drawText("particledots", juce::Rectangle<int>(getWidth() - int(220 * scale), 0, int(200 * scale), int(48 * scale)),
-               juce::Justification::centredRight);
+    // header: the title between two ornament lines, PARTICLEDOTS at the left
+    const auto h = header(WT8_MIDI_FX != 0);
+    textAt(g, WT8_MIDI_FX ? "dotriaconta-tone" : "IPMOK", titleFont(h.size * scale, h.spacing * scale),
+           (h.centre + h.spacing * 0.5f) * scale, (h.y + 8.0f) * scale, goldText());
+    g.setColour(gold());
+    for (auto ends : {std::pair<float, float>{h.lineLeft, h.titleLeft - 12.0f}, std::pair<float, float>{h.titleRight + 12.0f, h.lineRight}})
+        g.fillRect(juce::Rectangle<float>(ends.first * scale, (h.y - 0.4f) * scale, (ends.second - ends.first) * scale, 0.8f * line));
+    for (float x : {h.lineLeft, h.lineRight})
+        g.fillEllipse((x - 1.8f) * scale, (h.y - 1.8f) * scale, 3.6f * scale, 3.6f * scale);
+    textAt(g, "PARTICLEDOTS", font(10.5f * scale, 2.2f * scale), h.brandLeft * scale, (h.y + 4.0f) * scale, muted(),
+           juce::Justification::centredLeft);
 
-    auto drawGroup = [&](const Group& grp)
+    if (!WT8_MIDI_FX)
     {
-        const auto r = grp.bounds.toFloat();
-        g.setColour(kPanel);
-        g.fillRoundedRectangle(r, 8.0f * scale);
-        g.setColour(kEdge);
-        g.drawRoundedRectangle(r.reduced(0.5f), 8.0f * scale, 1.0f);
-        g.setColour(kAccent);
-        g.setFont(makeFont(11.0f * scale, true));
-        g.drawText(grp.title, grp.bounds.withTrimmedLeft(int(12 * scale)).withHeight(int(24 * scale)),
-                   juce::Justification::centredLeft);
-    };
-    if (!WT8_MIDI_FX) { for (auto& grp : row1_) drawGroup(grp); for (auto& grp : row2_) drawGroup(grp); }
-    Group seqGroup; seqGroup.title = "SEQUENCER"; seqGroup.bounds = seqBounds_;
-    drawGroup(seqGroup);
-    g.setColour(kEdge.brighter(0.25f));
+        for (auto* row : {&row1_, &row2_})
+            for (auto& grp : *row) drawFrame(g, grp.bounds.toFloat(), grp.title, scale);
+        paintFlowLines(g, scale);
+    }
+    for (auto& f : seqFrames_) drawFrame(g, f.bounds.toFloat(), f.title, scale);
+    g.setColour(gold().withAlpha(0.5f));
     for (auto& d : seqDividers_) g.fillRect(d);
+}
+
+// Flow lines, only where they are true: solid = the sound (oscillator > envelope > filter > effects), dotted = what
+// moves it. There is no line to OUTPUT: GAIN acts before COMP / SAT, so the order there is not left to right.
+void WT8Editor::paintFlowLines(juce::Graphics& g, float scale)
+{
+    const float line = juce::jmax(1.0f, scale);
+    const auto& osc = row1_[0].bounds; const auto& env = row1_[1].bounds; const auto& flt = row1_[2].bounds;
+    const auto& lfo = row2_[0].bounds; const auto& mod = row2_[1].bounds; const auto& fx = row2_[2].bounds;
+    const float top1 = (float) osc.getY(), bottom1 = (float) osc.getBottom(), top2 = (float) lfo.getY();
+    const float modY = bottom1 + 7.0f * scale, soundY = bottom1 + 15.0f * scale; // two lanes in the gap between the rows
+
+    auto draw = [&](std::initializer_list<juce::Point<float>> points, bool dotted, bool arrow)
+    {
+        juce::Path p;
+        juce::Point<float> before, last;
+        int n = 0;
+        for (auto pt : points) { if (n++ == 0) p.startNewSubPath(pt); else p.lineTo(pt); before = last; last = pt; }
+        g.setColour(gold());
+        if (dotted)
+        {
+            juce::Path d;
+            const float dashes[] = {2.0f * line, 2.5f * line};
+            juce::PathStrokeType(1.0f * line).createDashedStroke(d, p, dashes, 2);
+            g.fillPath(d);
+        }
+        else
+            g.strokePath(p, juce::PathStrokeType(1.0f * line));
+        if (arrow)
+        {
+            const float a = std::atan2(last.y - before.y, last.x - before.x), len = 6.0f * scale;
+            juce::Path head;
+            head.addTriangle(last.x, last.y, last.x - len * std::cos(a - 0.5f), last.y - len * std::sin(a - 0.5f),
+                             last.x - len * std::cos(a + 0.5f), last.y - len * std::sin(a + 0.5f));
+            g.fillPath(head);
+        }
+    };
+    const float soundLine = top1 + 74.0f * scale, envLine = top1 + 104.0f * scale;
+    draw({{(float) osc.getRight(), soundLine}, {(float) env.getX(), soundLine}}, false, true);
+    draw({{(float) env.getRight(), soundLine}, {(float) flt.getX(), soundLine}}, false, true);
+    draw({{(float) env.getRight(), envLine}, {(float) flt.getX(), envLine}}, true, true);        // filter envelope
+    const float pitchX = (float) lfo.getX() + 86.0f * scale, filterLfoX = (float) lfo.getX() + 192.0f * scale;
+    const float modInX = (float) flt.getX() + 26.0f * scale, keyX = (float) mod.getRight() - 16.0f * scale;
+    draw({{pitchX, top2}, {pitchX, bottom1}}, true, true);                                        // pitch LFO > oscillator
+    draw({{filterLfoX, top2}, {filterLfoX, modY}, {modInX, modY}, {modInX, bottom1}}, true, true); // filter LFO > filter
+    draw({{keyX, top2}, {keyX, modY}}, true, false);                                              // key / velocity > filter
+    g.fillEllipse(keyX - 2.2f * scale, modY - 2.2f * scale, 4.4f * scale, 4.4f * scale);
+    const float outX = (float) flt.getRight() - 26.0f * scale, fxX = (float) fx.getX() + 142.0f * scale;
+    draw({{outX, bottom1}, {outX, soundY}, {fxX, soundY}, {fxX, top2}}, false, true);             // filter > effects
 }
 
 // v0.25: the value box sits ABOVE the dial, directly under the knob's name, and is a little bigger than the name
@@ -1520,19 +1678,20 @@ void WT8Editor::styleKnobValue(Knob& k, int boxW, float scale)
     k.slider.setTextBoxStyle(juce::Slider::TextBoxAbove, false, boxW, int(18 * scale));
     for (auto* c : k.slider.getChildren())
         if (auto* l = dynamic_cast<juce::Label*>(c))
-            l->getProperties().set("fontHeight", 13.0f * scale);
+            l->getProperties().set("fontHeight", 12.0f * scale);
 }
 
 void WT8Editor::resized()
 {
     const float scale = getWidth() / (float) kWindowW;
-    const int margin = int(14 * scale);
     const int gap = int(10 * scale);
-    const int headerH = int(48 * scale);
-
-    auto full = getLocalBounds().withTrimmedTop(headerH).reduced(margin, 0);
-    auto area = full.removeFromTop(int(kKnobRowsH * scale)); // the two knob rows (none in the MIDI effect build)
-    const int rowH = (area.getHeight() - gap) / 2;
+    laf_.scale = scale;
+    // a rectangle in design units; edges are rounded one by one, so neighbours that touch still touch at every size
+    auto at = [scale](int x, int y, int w, int h) {
+        return juce::Rectangle<int>::leftTopRightBottom(juce::roundToInt(x * scale), juce::roundToInt(y * scale),
+                                                        juce::roundToInt((x + w) * scale), juce::roundToInt((y + h) * scale));
+    };
+    backdrop_.setBounds(getLocalBounds());
 
     auto layoutRow = [&](std::vector<Group>& row, juce::Rectangle<int> r)
     {
@@ -1547,7 +1706,7 @@ void WT8Editor::resized()
             const int w = (i + 1 == row.size()) ? r.getRight() - x
                                                 : usable * cells / total;
             grp.bounds = {x, r.getY(), w, r.getHeight()};
-            auto inner = grp.bounds.withTrimmedTop(int(24 * scale)).reduced(int(4 * scale), int(4 * scale));
+            auto inner = grp.bounds.withTrimmedTop(int(10 * scale)).reduced(int(4 * scale), int(4 * scale));
             const int cellW = inner.getWidth() / cells;
             if (grp.extraCells > 0) // v0.12: the table picture takes the cells after the knobs
                 tableView_.setBounds(juce::Rectangle<int>(inner.getX() + (int) grp.knobs.size() * cellW, inner.getY(),
@@ -1562,33 +1721,46 @@ void WT8Editor::resized()
                     const int contentH = labelH + int(18 * scale) + cellW;
                     if (cell.getHeight() > contentH) cell = cell.withTrimmedTop((cell.getHeight() - contentH) / 2).withHeight(contentH);
                 }
-                grp.knobs[j]->name.setBounds(cell.removeFromTop(labelH));
-                grp.knobs[j]->name.getProperties().set("fontHeight", (cellW < int(72 * scale) ? 9.5f : 12.0f) * scale); // v0.26: 12 pt in wide cells (was 11); narrow cells stay 9.5 (10 cut DELAY / REVERB short at 630 px); v0.19: the narrower cells of the 4-group row get a slightly smaller label
+                grp.knobs[j]->name.setBounds(cell.removeFromTop(labelH).reduced(int(2 * scale), 0)); // a little air between neighbouring names
+                grp.knobs[j]->name.getProperties().set("fontHeight", (cellW < int(72 * scale) ? 9.5f : 10.0f) * scale);
                 styleKnobValue(*grp.knobs[j], juce::jmax(48, int(cellW * 0.9f)), scale);
                 grp.knobs[j]->slider.setBounds(cell);
+            }
+            if (grp.title == "EFFECTS") // uneven, so that DELAY / REVERB has room for its name
+            {
+                const int centres[] = {42, 103, 163}, names[] = {82, 38, 58};
+                for (size_t j = 0; j < grp.knobs.size(); ++j)
+                {
+                    const int cx = grp.bounds.getX() + juce::roundToInt(centres[j] * scale);
+                    auto name = grp.knobs[j]->name.getBounds();
+                    grp.knobs[j]->name.setBounds(name.withWidth(juce::roundToInt(names[j] * scale)).withX(cx - juce::roundToInt(names[j] * scale) / 2));
+                    auto dial = grp.knobs[j]->slider.getBounds().withWidth(juce::roundToInt(60 * scale));
+                    grp.knobs[j]->slider.setBounds(dial.withX(cx - dial.getWidth() / 2));
+                }
             }
             x += w + gap;
         }
     };
 
-    auto row1 = area.removeFromTop(rowH);
-    area.removeFromTop(gap);
 #if !WT8_MIDI_FX
-    layoutRow(row1_, row1);
-    layoutRow(row2_, area);
+    layoutRow(row1_, at(14, 70, 812, 172));
+    layoutRow(row2_, at(14, 264, 812, 172));
 #endif
 
     // v0.10: LOAD / RESET sit under the WAVETABLE knob (its slider gives up the space)
     if (!WT8_MIDI_FX && tableKnob_ != nullptr)
     {
         auto b = tableKnob_->slider.getBounds();
-        auto strip = b.removeFromBottom(int(26 * scale));
-        strip.setWidth(strip.getWidth() + int(22 * scale)); // v0.20: the top row's cells are narrower, so the pair may reach a little into the free space to its right
+        auto strip = b.removeFromBottom(int(28 * scale));
+        strip.setWidth(strip.getWidth() + int(30 * scale)); // v0.20: the top row's cells are narrower, so the pair may reach a little into the free space to its right
         tableKnob_->slider.setBounds(b);
+        // the pair reaches under FRAME, whose dial ends higher up: FRAME gives up the same strip
+        for (auto* k : row1_[0].knobs)
+            if (k != tableKnob_) k->slider.setBounds(k->slider.getBounds().withBottom(strip.getY()));
         const int bw = (strip.getWidth() - int(6 * scale)) / 2;
-        loadTableBtn_.setBounds(strip.removeFromLeft(bw).reduced(0, int(1 * scale)));
+        loadTableBtn_.setBounds(strip.removeFromLeft(bw).reduced(0, int(3 * scale)));
         strip.removeFromLeft(int(6 * scale));
-        resetTableBtn_.setBounds(strip.reduced(0, int(1 * scale)));
+        resetTableBtn_.setBounds(strip.reduced(0, int(3 * scale)));
     }
 
     // v0.19: the filter TYPE box sits under CUTOFF / RESONANCE
@@ -1615,116 +1787,106 @@ void WT8Editor::resized()
             strips[n] = b.removeFromBottom(int(28 * scale));
             lfoKnobs_[n]->slider.setBounds(b);
         }
-        const int pad = int(6 * scale);
+        const int pad = int(5 * scale);
         pitchShapeBox_.setBounds(strips[0].getUnion(strips[1]).reduced(pad, int(2 * scale)));
         filterShapeBox_.setBounds(strips[2].getUnion(strips[3]).reduced(pad, int(2 * scale)));
         pitchSyncBox_.setBounds(syncStrips[0].getUnion(syncStrips[1]).reduced(pad, int(2 * scale)));
         filterSyncBox_.setBounds(syncStrips[2].getUnion(syncStrips[3]).reduced(pad, int(2 * scale)));
     }
 
-    // ---- sequencer strip ----
-    if (!WT8_MIDI_FX) full.removeFromTop(gap);
-    // v0.29 (dotriaconta-tone): the six knobs sit in a strip of their own below the sequencer panel, GATE PROB | LOOP SEED | SWING ACCENT
-    juce::Rectangle<int> knobStrip;
-    if (kKnobStripH > 0) knobStrip = full.removeFromBottom(int(kKnobStripH * scale));
-    seqBounds_ = full.withTrimmedBottom(margin);
-    auto inner = seqBounds_.withTrimmedTop(int(24 * scale)).reduced(int(8 * scale), int(4 * scale));
+    // ---- sequencer: four frames, named after what their controls do ----
+    const int panelW = WT8_MIDI_FX ? 638 : 626;      // the three row frames
+    const int top = WT8_MIDI_FX ? 56 : 450;
+    const int left = WT8_MIDI_FX ? 24 : 22;          // where the row captions start
+    seqFrames_.clear();
+    seqFrames_.push_back({"RECORD & PLAY", at(14, top, panelW, 74)});
+    seqFrames_.push_back({"ORDER & PITCH", at(14, top + 84, panelW, 74)});
+    seqFrames_.push_back({"STEPS & PATTERNS", at(14, top + 168, panelW, WT8_MIDI_FX ? 350 : 344)});
+    seqFrames_.push_back({"TIMING & CHANCE", WT8_MIDI_FX ? at(14, 584, 638, 104) : at(648, 450, 178, 512)});
 
-    if (kKnobStripH > 0)
+    for (size_t n = 0; n < seqKnobs_.size(); ++n)
     {
-        // six knobs, equally spaced across the window (v0.29.1; v0.29 had three pairs)
-        const int slot = knobStrip.getWidth() / (int) seqKnobs_.size(), cellW = juce::jmin(int(96 * scale), slot);
-        for (size_t n = 0; n < seqKnobs_.size(); ++n)
-        {
-            const int x = knobStrip.getX() + (int) n * slot + (slot - cellW) / 2;
-            auto cell = juce::Rectangle<int>(x, knobStrip.getY(), cellW, knobStrip.getHeight() - int(8 * scale));
-            auto* k = seqKnobs_[n];
-            k->name.setBounds(cell.removeFromTop(int(14 * scale)));
-            k->name.getProperties().set("fontHeight", 12.0f * scale);
-            styleKnobValue(*k, int(76 * scale), scale);
-            k->slider.setBounds(cell);
-        }
-    }
-    else
-    {   // IPMOK: right: 2 columns x 3 rows of knobs (GATE PROB / LOOP SEED / SWING ACCENT)
-        auto block = inner.removeFromRight(int(176 * scale));
-        inner.removeFromRight(int(8 * scale));
-        const int cw = block.getWidth() / 2, ch = block.getHeight() / 3;
-        for (size_t n = 0; n < seqKnobs_.size(); ++n)
-        {
-            auto cell = juce::Rectangle<int>(block.getX() + (int) (n % 2) * cw, block.getY() + (int) (n / 2) * ch, cw, ch);
-            auto* k = seqKnobs_[n];
-            cell.removeFromBottom(int(10 * scale)); // v0.25: a visible gap between one knob group and the next row's name
-            k->name.setBounds(cell.removeFromTop(int(14 * scale)));
-            k->name.getProperties().set("fontHeight", 12.0f * scale);
-            styleKnobValue(*k, int(76 * scale), scale);
-            k->slider.setBounds(cell);
-        }
+        auto* k = seqKnobs_[n];
+        juce::Rectangle<int> name, dial;
+#if WT8_MIDI_FX
+        const int cx = 14 + int((638.0f / 6.0f) * ((float) n + 0.5f)); // six knobs, equally spaced across the window
+        name = at(cx - 45, 592, 90, 14);
+        dial = at(cx - 38, 606, 76, 78);
+#else
+        const int cx = 737 + (n % 2 == 0 ? -1 : 1) * 42, y = 494 + (int) (n / 2) * 166; // 2 columns x 3 rows
+        name = at(cx - 41, y, 82, 14);
+        dial = at(cx - 41, y + 14, 82, 89);
+#endif
+        k->name.setBounds(name);
+        k->name.getProperties().set("fontHeight", 10.5f * scale);
+        styleKnobValue(*k, juce::roundToInt(76 * scale), scale);
+        k->slider.setBounds(dial);
     }
 
-    for (auto* l : {&syncLabel_, &divLabel_, &laneLabel_, &dirLabel_, &scaleLabel_, &rootLabel_, &octLabel_, &patLabel_, &rowEditLabel_, &rowPlayLabel_, &rowChainLabel_, &repeatLabel_, &chainOrderLabel_})
-        l->getProperties().set("fontHeight", 11.0f * scale);
+    for (auto* l : {&syncLabel_, &divLabel_, &laneLabel_, &dirLabel_, &scaleLabel_, &rootLabel_, &octLabel_, &patLabel_, &rowEditLabel_, &rowPlayLabel_, &rowChainLabel_, &repeatLabel_})
+        l->getProperties().set("fontHeight", 9.5f * scale);
+    chainOrderLabel_.getProperties().set("fontHeight", 11.0f * scale);
+    xposeReadout_.getProperties().set("fontHeight", 12.0f * scale);
 
-    // header: preset bar in the empty space between the name and "particledots"
+    // header: the preset bar on a second line, centred under the title
     {
-        const int bh = int(26 * scale), by = (headerH - bh) / 2;
-        int x = int(150 * scale);
-        auto putH = [&](juce::Component& c, int w) { c.setBounds(x, by, int(w * scale), bh); x += int((w + 6) * scale); };
-        putH(presetPrevBtn_, 24); putH(presetBox_, 200); putH(presetNextBtn_, 24);
-        x += int(6 * scale);
-        putH(presetSaveBtn_, 46); putH(presetFolderBtn_, 58);
+        const int by = 36;
+        presetPrevBtn_.setBounds(at(242, by, 24, 22));
+        presetBox_.setBounds(at(272, by, 190, 22));
+        presetNextBtn_.setBounds(at(468, by, 24, 22));
+        presetSaveBtn_.setBounds(at(502, by, 46, 22));
+        presetFolderBtn_.setBounds(at(554, by, 60, 22));
     }
-    xposeReadout_.getProperties().set("fontHeight", 13.0f * scale);
 
-    // v0.15 layout: six rows, one job per row, every row's controls start at the same x after a 66 px caption.
+    // v0.15 layout: one job per row; every row's controls start at the same x after its caption
     seqDividers_.clear();
-    juce::Rectangle<int> controls;
-    auto nextRow = [&] { controls = inner.removeFromTop(int(30 * scale)); inner.removeFromTop(int(6 * scale)); };
-    auto put = [&](juce::Component& c, int w) { c.setBounds(controls.removeFromLeft(int(w * scale))); controls.removeFromLeft(int(6 * scale)); };
-    // a thin line between two control groups; w = total width taken (the line sits in the middle of it)
-    auto div = [&](int w) { seqDividers_.push_back({controls.getX() + int(w * scale) / 2, controls.getY() + int(4 * scale), 1, int(22 * scale)}); controls.removeFromLeft(int(w * scale)); };
+    int x = 0, y = 0;
+    auto row = [&](int rowY, juce::Label& caption) { y = rowY; x = left + 72; caption.setBounds(at(left - 6, y, 70, 28)); };
+    auto put = [&](juce::Component& c, int w, int after = 6) { c.setBounds(at(x, y, w, 28)); x += w + after; };
+    auto div = [&] { seqDividers_.push_back(at(x + 2, y + 4, 1, 20)); x += 10; }; // a thin line between two control groups
+    auto small = [&](juce::Label& c, int w) { c.setBounds(at(x, y, w, 28)); x += w + 6; };
 
-    nextRow(); // EDIT: pattern editing, RANDOM on its own
-    put(rowEditLabel_, 66);
-    put(recBtn_, 46); put(restBtn_, 46); put(delBtn_, 42); put(clearBtn_, 50); div(8); put(randomBtn_, 58);
+    row(top + 8, rowEditLabel_); // pattern editing, RANDOM on its own
+    put(recBtn_, 54); put(restBtn_, 48); put(delBtn_, 44); put(clearBtn_, 54); div(); put(randomBtn_, 66);
 
-    nextRow(); // PLAY: transport, restart, timing, and when a slot switch happens
-    put(rowPlayLabel_, 66);
-    put(playBtn_, 52); put(muteBtn_, 52); put(retrigBtn_, 56); div(8);
-    put(syncLabel_, 34); put(syncBox_, 78); put(divLabel_, 34); put(divBox_, 72); div(8);
-    put(loopEndBtn_, 84);
+    row(top + 40, rowPlayLabel_); // transport, restart, timing, and when a slot switch happens
+    put(playBtn_, 58); put(muteBtn_, 58); put(retrigBtn_, 60); div();
+    small(syncLabel_, 34); put(syncBox_, 74); small(divLabel_, 34); put(divBox_, 66); div();
+    put(loopEndBtn_, 94);
 
-    nextRow(); // DIRECTION: how the pattern is walked, and the octave jump
-    put(dirLabel_, 66); put(dirBox_, 142); put(pendBtn_, 62); put(chanceBtn_, 70); div(8); // v0.29: wider box for "Random no-repeat" (v0.30: wider again for "Converge & Diverge"), CHANCE opens the Chance mix pop-over
-    put(octLabel_, 62); put(octBox_, 140);
-    chanceAnchor_ = juce::Rectangle<int>(inner.getX(), inner.getY(), inner.getWidth(), 0); // the pop-over opens in the row under DIRECTION (centred across the panel by layoutChancePanel)
+    row(top + 92, dirLabel_); // how the pattern is walked, and the octave jump
+    put(dirBox_, 146); put(pendBtn_, 72); put(chanceBtn_, 76); div();
+    small(octLabel_, 58); put(octBox_, 142);
+    chanceAnchor_ = at(14, top + 124, panelW, 0); // the pop-over opens in the row under DIRECTION (centred by layoutChancePanel)
 
-    nextRow(); // SCALE: which scale the notes are snapped to, and the transpose from MIDI in
-    put(scaleLabel_, 66); put(scaleBox_, 170); put(rootLabel_, 34); put(rootBox_, 52); div(8);
-    put(xposeBtn_, 82); put(xposeReadout_, 52); put(xposeResetBtn_, 52);
+    row(top + 124, scaleLabel_); // which scale the notes are snapped to, and the transpose from MIDI in
+    put(scaleBox_, 184); small(rootLabel_, 34); put(rootBox_, 54); div();
+    put(xposeBtn_, 96); put(xposeReadout_, 50); put(xposeResetBtn_, 58);
 
-    nextRow(); // LANE: which per-step value the grid shows and edits, and the view (the buttons are a little narrower to fit next to the caption)
-    put(laneLabel_, 66); put(pitchLaneBtn_, 44); put(probLaneBtn_, 40); put(ratchLaneBtn_, 52); put(gateLaneBtn_, 42);
-    put(accentLaneBtn_, 56); put(octLaneBtn_, 36); put(condLaneBtn_, 44); div(8);
-    put(gridViewBtn_, 42); put(ringViewBtn_, 44); put(twoRingsViewBtn_, 60);
+    row(top + 176, laneLabel_); // which per-step value the grid shows and edits, and the view
+    {
+        juce::TextButton* lanes[] = {&pitchLaneBtn_, &probLaneBtn_, &ratchLaneBtn_, &gateLaneBtn_, &accentLaneBtn_, &octLaneBtn_, &condLaneBtn_};
+        const int widths[] = {53, 50, 55, 50, 62, 42, 50};
+        for (int i = 0; i < 7; ++i) { lanes[i]->setBounds(at(x, y + 1, widths[i], 26)); x += widths[i]; }
+        x += 10;
+        juce::TextButton* views[] = {&gridViewBtn_, &ringViewBtn_, &twoRingsViewBtn_};
+        const int viewW[] = {46, 46, 66};
+        for (int i = 0; i < 3; ++i) { views[i]->setBounds(at(x, y + 1, viewW[i], 26)); x += viewW[i]; }
+    }
 
-    // PATTERN (v0.9): the 16 pattern slots, and COPY
-    controls = inner.removeFromTop(int(30 * scale));
-    inner.removeFromTop(int(6 * scale));
-    put(patLabel_, 66);
-    for (auto& b : slotBtn_) { b.setBounds(controls.removeFromLeft(int(28 * scale))); controls.removeFromLeft(int(2 * scale)); }
-    controls.removeFromLeft(int(4 * scale));
-    put(copyBtn_, 56);
+    row(top + 208, patLabel_); // v0.9: the 16 pattern slots, and COPY
+    for (auto& b : slotBtn_) put(b, 28, 2);
+    x += 4;
+    put(copyBtn_, 54);
 
-    // CHAIN (v0.16): on / off, how many passes the playing slot plays, and the order the chain follows
-    nextRow();
-    put(rowChainLabel_, 66);
-    put(chainBtn_, 52);
-    put(repeatLabel_, 100); put(repeatBox_, 62);
-    chainOrderLabel_.setBounds(controls);
+    row(top + 240, rowChainLabel_); // v0.16: on / off, how many passes the playing slot plays, and the order the chain follows
+    put(chainBtn_, 58, 10);
+    small(repeatLabel_, 90); put(repeatBox_, 62, 12);
+    chainOrderLabel_.setBounds(at(x, y, 14 + panelW - 8 - x, 28));
 
-    grid_.setBounds(inner);
+    grid_.setBounds(at(left, top + 272, WT8_MIDI_FX ? 618 : 610, WT8_MIDI_FX ? 240 : 234));
     layoutChancePanel();
+    backdrop_.repaint();
 }
 
 // v0.29: size and place the Chance mix pop-over (always laid out, so it is right when it opens) and its knobs
@@ -1742,7 +1904,7 @@ void WT8Editor::layoutChancePanel()
     for (size_t n = 0; n < chanceKnobs_.size(); ++n)
     {
         if (n == 6) { chancePanel_.dividerBounds = juce::Rectangle<int>(x + gapW / 2, int(36 * scale), 1, h - int(46 * scale)); x += gapW; }
-        auto c = juce::Rectangle<int>(x, int(32 * scale), cell, h - int(40 * scale));
+        auto c = juce::Rectangle<int>(x, int(36 * scale), cell, int(92 * scale));
         auto* k = chanceKnobs_[n];
         k->name.setBounds(c.removeFromTop(int(14 * scale)));
         k->name.getProperties().set("fontHeight", (cell < int(64 * scale) ? 9.5f : 11.0f) * scale);
