@@ -3,6 +3,29 @@
 Both plugins are built from the same sources in this folder, so every entry applies to both unless it says otherwise.
 Older versions are described in README.md (the status paragraph and the feature list) and in the project's status notes.
 
+## 0.31.1
+
+**What changed**
+- A **ZOOM** menu at the top right of both plugins (60 to 150 %). The drag corner stays and now goes down to 60 %.
+- The size is remembered per computer and per plugin, outside projects and presets. The first time, it is fitted to the screen.
+- Projects, presets and parameters are unchanged.
+
+**Tested**
+- Linux and the build server: all headless tests and both panel checks (sizes, memory, drag corner, saved project unchanged).
+- **In Logic (Dec 13, 15-inch Intel MacBook and 14-inch M5 MacBook Pro, informal):** both plugins fit on screen; menu and drag sizes work and come back on reopening; an older project is as before.
+- **Not reported or tried:** readability at 60 %; the M4 Mac mini; VST3.
+
+## 0.31.0
+
+**What changed**
+- Both plugins restyled in the "gold sections" look of particledots' Anamnesis plugin. Drawing and layout only: sound, controls, projects and presets are unchanged.
+- Fonts Space Grotesk and Marcellus, with their OFL licence texts in `Fonts/`.
+
+**Tested**
+- Linux and the build server: all headless tests and the new panel checks (controls, a 0.30.0 project and preset, layout, pictures of every view).
+- **In Logic (Dec 13, Intel Mac, informal):** install and reopen, an older project, the three step views, preset marker and list, the Chance pop-over, RANDOM then CANCEL, and dotriaconta-tone as a MIDI effect all worked.
+  The window opened too big for a laptop screen (also the case before this version); fixed in 0.31.1.
+
 ## 0.30.0
 
 **What changed**
