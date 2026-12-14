@@ -110,6 +110,12 @@ class WT8AudioProcessor : public juce::AudioProcessor
     static const juce::StringArray& presetParameterIds();     // the parameters a preset stores
     juce::File getPresetFolder() const;
     void setPresetFolder(const juce::File& f) { presetFolderOverride_ = f; } // tests use their own folder
+
+    // The window's size is remembered per computer in this file, not in the project or a preset (see WindowSize.h)
+    juce::File getWindowFile() const;
+    void setWindowFile(const juce::File& f) { windowFileOverride_ = f; }       // tests use their own file
+    juce::Rectangle<int> getScreenArea() const;                               // the screen the first size is fitted to
+    void setScreenArea(juce::Rectangle<int> r) { screenOverride_ = r; }       // tests pretend to have a given screen
     juce::StringArray listPresets() const;                    // names (no extension), sorted
     /** Writes `name` into the preset folder (replacing a preset of the same name). False with `error` filled in on failure. */
     bool savePreset(const juce::String& name, juce::String& error);
@@ -191,6 +197,8 @@ class WT8AudioProcessor : public juce::AudioProcessor
         ~ChainHold() { if (--p.holdDepth_ == 0) { p.pushChainBankLocked(); p.seq_.holdChain(false); } }
     };
     juce::File presetFolderOverride_;
+    juce::File windowFileOverride_;
+    juce::Rectangle<int> screenOverride_;
     void applyPresetValues(const std::map<juce::String, float>& values);
     void markPresetCurrent(PresetKind kind, const juce::String& name); // remembers the live sound parameters as this preset's values
     mutable juce::CriticalSection presetLock_;          // guards the four members below (message thread, but a host may restore state elsewhere)

@@ -9,7 +9,7 @@
 // keeps clear of its ornament lines in the drawn pixels, and a moving step is much cheaper to draw than the whole window.
 //
 // What is also checked: the control list Logic sees (ids, names, ranges, defaults, choices), the controls on screen (none added,
-// removed or renamed; the window's sizes), that each control still drives its setting, and that a project and presets saved
+// removed or renamed; the window's sizes, the ZOOM menu and drag corner), that each control still drives its setting, and that a project and presets saved
 // by v0.30.0 still load with the same values.
 #include "PluginEditor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -39,6 +39,11 @@ static void useEmptyPresetFolder(WT8AudioProcessor& p)
     d.deleteRecursively();
     d.createDirectory();
     p.setPresetFolder(d);
+    // and its own window-size file, on a pretend screen big enough for the default size
+    const auto window = scratchDir().getChildFile("window.xml");
+    window.deleteFile();
+    p.setWindowFile(window);
+    p.setScreenArea({0, 0, 2560, 1400});
 }
 
 static void setParam(WT8AudioProcessor& p, const char* id, float real)
@@ -301,6 +306,112 @@ static void testPresets(const juce::File& golden, bool write)
     compareValues(golden.getChildFile("starter-presets.txt"), starters, "the starter presets", write);
 }
 
+// ------------------------------------------------------------------------------------------------ the window's size
+
+static juce::ComboBox* zoomBox(juce::Component& ed)
+{
+    for (auto* c : ed.getChildren())
+        if (auto* b = dynamic_cast<juce::ComboBox*>(c)) if (b->getName() == "Zoom") return b;
+    return nullptr;
+}
+
+// drags the real corner piece by (dx, dy), with the same mouse calls a host's window would make
+static bool dragCorner(juce::Component& ed, int dx, int dy)
+{
+    for (auto* c : ed.getChildren())
+        if (auto* corner = dynamic_cast<juce::ResizableCornerComponent*>(c))
+        {
+            const auto src = juce::Desktop::getInstance().getMainMouseSource();
+            const auto now = juce::Time::getCurrentTime();
+            const juce::Point<float> down(4.0f, 4.0f), up = down + juce::Point<float>((float) dx, (float) dy);
+            auto event = [&](juce::Point<float> at, bool moved) {
+                return juce::MouseEvent(src, at, juce::ModifierKeys(juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                        corner, corner, now, down, now, 1, moved);
+            };
+            static_cast<juce::Component*>(corner)->mouseDown(event(down, false));
+            if (dx != 0 || dy != 0) static_cast<juce::Component*>(corner)->mouseDrag(event(up, true));
+            static_cast<juce::Component*>(corner)->mouseUp(event(up, dx != 0 || dy != 0));
+            return corner->isVisible();
+        }
+    return false;
+}
+
+static void testWindowSize()
+{
+    // the first size, on the usable areas (screen less menu bar and Dock) of the screens it has to fit
+    struct Screen { const char* name; int w, h, ipmok, fx; };
+    for (const Screen s : {Screen{"1280 x 800", 1280, 705, 60, 80}, Screen{"1440 x 900 laptop", 1440, 805, 70, 100},
+                           Screen{"14 inch laptop", 1512, 875, 80, 100}, Screen{"large monitor", 2560, 1400, 100, 100},
+                           Screen{"tiny", 800, 500, 60, 60}})
+    {
+        WT8AudioProcessor p;
+        useEmptyPresetFolder(p);
+        p.setScreenArea({0, 0, s.w, s.h});
+        const int want = WT8_MIDI_FX ? s.fx : s.ipmok;
+        {
+            std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());
+            CHECK(ed->getWidth() == juce::roundToInt(kBaseW * want / 100.0) && ed->getHeight() == juce::roundToInt(kBaseH * want / 100.0),
+                  "%s: first size %d x %d, expected %d%%", s.name, ed->getWidth(), ed->getHeight(), want);
+            CHECK(juce::String(s.name) == "tiny" || (ed->getWidth() <= s.w && ed->getHeight() + WindowSize::kHostBars <= s.h), "%s: does not fit", s.name);
+            auto* z = zoomBox(*ed);
+            CHECK(z != nullptr && z->getText() == "ZOOM " + juce::String(want) + "%", "%s: the ZOOM box names the size", s.name);
+        }
+        CHECK(!p.getWindowFile().existsAsFile(), "%s: opening and closing alone remembers nothing", s.name);
+    }
+
+    WT8AudioProcessor p;
+    useEmptyPresetFolder(p);
+    fillProject(p);
+    juce::MemoryBlock before, after;
+    p.getStateInformation(before);
+    auto open = [&p] { return std::unique_ptr<juce::AudioProcessorEditor>(p.createEditor()); };
+    { // every menu size is applied and comes back on reopening, whatever the screen
+        for (int want : WindowSize::kZooms)
+        {
+            {
+                auto ed = open();
+                zoomBox(*ed)->setSelectedId(want, juce::sendNotificationSync);
+                if (want == 100) { zoomBox(*ed)->setSelectedId(60, juce::sendNotificationSync); zoomBox(*ed)->setSelectedId(100, juce::sendNotificationSync); }
+                CHECK(ed->getWidth() == juce::roundToInt(kBaseW * want / 100.0), "menu %d%%: width %d", want, ed->getWidth());
+            }
+            p.setScreenArea({0, 0, 1280, 705});
+            auto ed = open();
+            CHECK(ed->getWidth() == juce::roundToInt(kBaseW * want / 100.0) && zoomBox(*ed)->getSelectedId() == want,
+                  "%d%% is remembered (reopened %d wide)", want, ed->getWidth());
+            p.setScreenArea({0, 0, 2560, 1400});
+        }
+    }
+    { // the drag corner: still there, still resizes, and its size is remembered; a click alone changes nothing
+        p.getWindowFile().deleteFile();
+        p.setScreenArea({0, 0, 1440, 805});
+        int dragged = 0;
+        {
+            auto ed = open();
+            const int first = ed->getWidth();
+            CHECK(dragCorner(*ed, 0, 0) && ed->getWidth() == first && !p.getWindowFile().existsAsFile(), "a click on the corner");
+            CHECK(dragCorner(*ed, 67, 80) && ed->getWidth() > first, "the corner drags (%d to %d)", first, ed->getWidth());
+            dragged = ed->getWidth();
+            CHECK(p.getWindowFile().existsAsFile(), "a drag is remembered");
+        }
+        auto ed = open();
+        CHECK(std::abs(ed->getWidth() - dragged) <= 1, "dragged size comes back (%d, was %d)", ed->getWidth(), dragged);
+        CHECK(zoomBox(*ed)->getText().startsWith("ZOOM "), "the box names a dragged size");
+        dragCorner(*ed, -2000, -2000);
+        CHECK(ed->getWidth() == juce::roundToInt(kBaseW * 0.6), "the corner stops at 60%% (%d)", ed->getWidth());
+        dragCorner(*ed, 4000, 4000);
+        CHECK(ed->getWidth() == juce::roundToInt(kBaseW * 1.5), "the corner stops at 150%% (%d)", ed->getWidth());
+    }
+    { // a damaged file falls back to the fitting size
+        p.getWindowFile().replaceWithText("not a window file");
+        auto ed = open();
+        CHECK(ed->getWidth() == juce::roundToInt(kBaseW * (WT8_MIDI_FX ? 1.0 : 0.7)), "damaged file: %d wide", ed->getWidth());
+    }
+    p.getStateInformation(after);
+    CHECK(before == after, "changing the window size changes nothing in the saved project");
+    CHECK(WT8AudioProcessor().getWindowFile().getFullPathName().replaceCharacter('\\', '/').endsWith(
+              juce::String("particledots/") + (WT8_MIDI_FX ? "dotriaconta-tone" : "ipmohc") + "/window.xml"), "where the size is kept");
+}
+
 // ------------------------------------------------------------------------------------------------ pictures of the window
 
 struct View
@@ -399,6 +510,8 @@ static std::vector<View> allViews()
     { View x{"12-largest"}; x.width = kBaseW * 3 / 2; v.push_back(x); }
     { View x{"13-smallest-chance"}; x.width = kBaseW * 3 / 4; x.chance = true; v.push_back(x); }
     { View x{"14-changed-preset"}; x.preset = true; v.push_back(x); }
+    { View x{"15-zoom-60"}; x.width = kBaseW * 3 / 5; v.push_back(x); }
+    { View x{"16-zoom-60-chance"}; x.width = kBaseW * 3 / 5; x.chance = true; x.view = "2 RINGS"; v.push_back(x); }
     return v;
 }
 
@@ -515,7 +628,7 @@ static void testLayout()
     std::vector<View> views;
     for (auto& v : allViews())
         if (juce::String(v.name) != "02-grid" || juce::String(v.lane) == "PROB") views.push_back(v);
-    for (const float zoom : {0.75f, 0.85f, 1.0f, 1.25f, 1.5f})
+    for (const float zoom : {0.6f, 0.7f, 0.75f, 0.8f, 0.85f, 0.9f, 1.0f, 1.1f, 1.25f, 1.5f})
         for (auto v : views)
         {
             if (v.width != 0 || (WT8_MIDI_FX && (v.userTable || v.preset))) continue;
@@ -541,7 +654,7 @@ static void testLayout()
 
 static void testTitle()
 {
-    for (const float zoom : {0.75f, 0.85f, 1.0f, 1.25f, 1.5f})
+    for (const float zoom : {0.6f, 0.7f, 0.75f, 0.8f, 0.85f, 0.9f, 1.0f, 1.1f, 1.25f, 1.5f})
     {
         WT8AudioProcessor p;
         View v{"title"};
@@ -564,6 +677,8 @@ static void testTitle()
         CHECK(lit(h.titleRight + 2.0f, h.titleRight + 9.0f) == 0, "%d%%: the title touches the right ornament", pc);
         CHECK(lit(h.titleLeft - 1.0f, h.titleLeft + 8.0f) > 0 && lit(h.titleRight - 8.0f, h.titleRight + 1.0f) > 0,
               "%d%%: the title is not where it was measured", pc);
+        CHECK(h.lineRight + 6.0f < (float) kBaseW - 18.0f - 96.0f && lit(h.lineRight + 3.0f, (float) kBaseW - 18.0f - 96.0f - 3.0f) == 0,
+              "%d%%: the right ornament line runs into ZOOM", pc);
         CHECK(lit(h.lineLeft, h.titleLeft - 13.0f) > 0 && lit(h.titleRight + 13.0f, h.lineRight) > 0, "%d%%: ornament lines missing", pc);
     }
 }
@@ -632,6 +747,7 @@ int main(int argc, char** argv)
         compareText(golden.getChildFile(juce::String("screen-") + flavour() + ".txt"), screenList(p), "the controls on screen", write);
     }
     testControlsDrive();
+    testWindowSize();
     testSavedProject(golden, write);
     testPresets(golden, write);
     testLayout();

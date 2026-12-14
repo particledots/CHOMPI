@@ -1,4 +1,4 @@
-window 840 x 970, resizable yes, 630 x 727 to 1260 x 1455, shape 0.8660
+window 840 x 970, resizable yes, 504 x 582 to 1260 x 1455, shape 0.8660
 button "1" press group 0 shown
 button "1-16" switch group 1003 hidden
 button "10" press group 0 shown
@@ -87,6 +87,7 @@ knob seq_swing 50.000..75.000 shown
 knob table 1.000..7.000 shown
 list  [1x, 2x, 3x, 4x, 5x, 6x, 7x, 8x, 9x, 10x, 11x, 12x, 13x, 14x, 15x, 16x] shown
 list  [INIT (defaults), Starter 01, Starter 02, Starter 03, Starter 04, Starter 05, Starter 06, Starter 07, Starter 08, Starter 09, Starter 10, Starter 11, Starter 12, Starter 13, Starter 14] shown
+list  [ZOOM 60%, ZOOM 70%, ZOOM 75%, ZOOM 80%, ZOOM 90%, ZOOM 100%, ZOOM 110%, ZOOM 125%, ZOOM 150%] shown
 list filterlfoshape [Triangle, Sine, Saw down, Saw up, Square, Sample & hold] shown
 list filterlfosync [Free rate, Sync 8 bars, Sync 4 bars, Sync 2 bars, Sync 1 bar, Sync 1/2, Sync 1/4 dot, Sync 1/4, Sync 1/4T, Sync 1/8 dot, Sync 1/8, Sync 1/8T, Sync 1/16, Sync 1/16T, Sync 1/32] shown
 list filtertype [DJ, Low-pass, High-pass, Band-pass] shown

@@ -1096,10 +1096,26 @@ WT8Editor::WT8Editor(WT8AudioProcessor& p) : juce::AudioProcessorEditor(&p), pro
 
     addAndMakeVisible(grid_);
 
+    // ZOOM (top right) and the drag corner. The size is this computer's choice, or the first time one that fits the screen.
+    zoomBox_.setName("Zoom");
+    for (int z : WindowSize::kZooms) zoomBox_.addItem("ZOOM " + juce::String(z) + "%", z);
+    zoomBox_.onChange = [this]
+    {
+        const int z = zoomBox_.getSelectedId();
+        if (z <= 0) return;
+        applyZoom(z / 100.0);
+        WindowSize::save(proc_.getWindowFile(), z / 100.0);
+    };
+    addAndMakeVisible(zoomBox_);
+    corner_.width = [this] { return getWidth(); };
+    corner_.dragged = [this] { WindowSize::save(proc_.getWindowFile(), getWidth() / (double) kWindowW); };
+    corner_.setSizeLimits(juce::roundToInt(WindowSize::kMin * kWindowW), juce::roundToInt(WindowSize::kMin * kWindowH),
+                          juce::roundToInt(WindowSize::kMax * kWindowW), juce::roundToInt(WindowSize::kMax * kWindowH));
+    corner_.setFixedAspectRatio((double) kWindowW / kWindowH);
+    setConstrainer(&corner_);
     setResizable(true, true);
-    setResizeLimits(int(0.75 * kWindowW), int(0.75 * kWindowH), int(1.5 * kWindowW), int(1.5 * kWindowH)); // 630 x 728 .. 1260 x 1455 (v0.9-v0.14: 840 x 898; v0.15: one more row, 840 x 934; v0.16: one more, 840 x 970)
-    getConstrainer()->setFixedAspectRatio((double) kWindowW / kWindowH);
-    setSize(kWindowW, kWindowH);
+    const double remembered = WindowSize::load(proc_.getWindowFile());
+    applyZoom(remembered > 0.0 ? remembered : WindowSize::fit(proc_.getScreenArea(), kWindowW, kWindowH));
     grid_.refresh();
     timerCallback(); // fill in the transpose readout and scale state straight away
     // v0.10: LOAD / RESET under the WAVETABLE knob
@@ -1551,9 +1567,25 @@ void WT8Editor::savePresetAs(const juce::String& rawName)
     doSave(name);
 }
 
+void WT8Editor::applyZoom(double zoom)
+{
+    setSize(juce::roundToInt(kWindowW * zoom), juce::roundToInt(kWindowH * zoom));
+}
+
+void WT8Editor::showZoomInMenu()
+{
+    int percent = juce::roundToInt(100.0 * getWidth() / kWindowW);
+    for (int z : WindowSize::kZooms)
+        if (std::abs(getWidth() - juce::roundToInt(kWindowW * (z / 100.0))) <= 1) { zoomBox_.setSelectedId(z, juce::dontSendNotification); return; }
+    zoomBox_.setSelectedId(0, juce::dontSendNotification); // a dragged size between the menu's steps
+    zoomBox_.setText("ZOOM " + juce::String(percent) + "%", juce::dontSendNotification);
+}
+
 WT8Editor::~WT8Editor()
 {
     stopTimer();
+    setResizable(false, false);
+    setConstrainer(nullptr); // corner_ goes before the base class does
     setLookAndFeel(nullptr);
     for (auto& k : knobs_)
     {
@@ -1827,6 +1859,10 @@ void WT8Editor::resized()
         l->getProperties().set("fontHeight", 9.5f * scale);
     chainOrderLabel_.getProperties().set("fontHeight", 11.0f * scale);
     xposeReadout_.getProperties().set("fontHeight", 12.0f * scale);
+
+    // header: ZOOM at the top right, level with the title
+    zoomBox_.setBounds(at(kWindowW - 18 - 96, juce::roundToInt(header(WT8_MIDI_FX != 0).y) - 11, 96, 22));
+    showZoomInMenu();
 
     // header: the preset bar on a second line, centred under the title
     {

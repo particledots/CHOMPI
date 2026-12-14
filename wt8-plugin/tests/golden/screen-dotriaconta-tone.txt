@@ -1,4 +1,4 @@
-window 666 x 694, resizable yes, 499 x 520 to 999 x 1041, shape 0.9597
+window 666 x 694, resizable yes, 400 x 416 to 999 x 1041, shape 0.9597
 button "1" press group 0 shown
 button "1-16" switch group 1003 hidden
 button "10" press group 0 shown
@@ -87,6 +87,7 @@ knob seq_swing 50.000..75.000 shown
 knob table 0.000..10.000 hidden
 list  [1x, 2x, 3x, 4x, 5x, 6x, 7x, 8x, 9x, 10x, 11x, 12x, 13x, 14x, 15x, 16x] shown
 list  [INIT (defaults), Starter 01, Starter 02, Starter 03, Starter 04, Starter 05, Starter 06, Starter 07, Starter 08, Starter 09, Starter 10, Starter 11, Starter 12, Starter 13, Starter 14] hidden
+list  [ZOOM 60%, ZOOM 70%, ZOOM 75%, ZOOM 80%, ZOOM 90%, ZOOM 100%, ZOOM 110%, ZOOM 125%, ZOOM 150%] shown
 list filterlfoshape [] hidden
 list filterlfosync [] hidden
 list filtertype [] hidden

@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "RingLayout.h"
 #include "Style.h"
+#include "WindowSize.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -168,6 +169,8 @@ class WT8Editor : public juce::AudioProcessorEditor, private juce::Timer
 
   private:
     void timerCallback() override;
+    void applyZoom(double zoom);    // sets the window to that share of its design size
+    void showZoomInMenu();          // the ZOOM box names the size the window has now, also after a drag
     enum class Kind { Int, Octave, Pitch, Percent, Pan, Decibels, LoopLength, Seed, Swing };
 
     struct Knob
@@ -229,6 +232,8 @@ class WT8Editor : public juce::AudioProcessorEditor, private juce::Timer
 
     WT8AudioProcessor& proc_;
     IpmohcLookAndFeel laf_;
+    WindowSize::Corner corner_; // the drag corner's limits
+    juce::ComboBox zoomBox_;    // ZOOM, top right
 
     // the fixed artwork (title, frames, flow lines), kept as an image so that live parts repaint cheaply
     struct Backdrop : public juce::Component

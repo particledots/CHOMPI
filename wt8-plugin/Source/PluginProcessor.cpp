@@ -2,6 +2,7 @@
 #include <random>
 #include "WT8Engine.h"
 #include "PluginEditor.h"
+#include "WindowSize.h"
 #include "StarterPresets.h"
 #include "WavetableImport.h"
 #include <cmath>
@@ -771,6 +772,21 @@ const juce::StringArray& WT8AudioProcessor::presetParameterIds()
                                        // added in v0.26 (a preset file without them gets Free rate = the sound before v0.24)
                                        "pitchlfosync", "filterlfosync"};
     return ids;
+}
+
+juce::File WT8AudioProcessor::getWindowFile() const
+{
+    if (windowFileOverride_ != juce::File()) return windowFileOverride_;
+    auto base = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+#if JUCE_MAC
+    base = base.getChildFile("Application Support"); // JUCE gives ~/Library on the Mac
+#endif
+    return base.getChildFile("particledots").getChildFile(WT8_MIDI_FX ? "dotriaconta-tone" : "ipmohc").getChildFile("window.xml");
+}
+
+juce::Rectangle<int> WT8AudioProcessor::getScreenArea() const
+{
+    return screenOverride_.isEmpty() ? WindowSize::screenInUse() : screenOverride_;
 }
 
 juce::File WT8AudioProcessor::getPresetFolder() const
